@@ -19,6 +19,9 @@ Home page and storefront for `https://craftedbyk.com/`. Read the workspace `../C
 | Tests | `npm test` (Vitest) |
 | Build (CI job `build`) | `npm run build` → `out/` (doesn't lint; CI runs lint, typecheck, test, build) |
 
+- **TypeScript 7 is installed as `@typescript/native`**; the `typescript` name is aliased to `@typescript/typescript6` because `typescript-eslint` still needs the TS 6 API (Next.js docs, "ESLint with TypeScript 7"). `tsc` is TS 7. Don't "fix" the alias; see README.
+- `npm run build` runs two post-build steps after `next build`: `scripts/flatten-rsc.mjs` (RSC prefetch file names) and `scripts/csp-hashes.mjs` (inline-script hashes into `out/_headers`). Never add `'unsafe-inline'` to `script-src`.
+
 ## Milestone 1 scope (PLAN.md §10a M1.4)
 
 - Port `app/`, `components/`, `lib/`, `tests/`, configs, `package.json` + lockfile from fractal-forge. Keep `output: "export"`, `images.unoptimized`.

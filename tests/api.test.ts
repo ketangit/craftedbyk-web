@@ -1,0 +1,204 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  ApiError,
+  apiFetch,
+  createOrder,
+  exportPuzzle,
+  generatePuzzle,
+  getCart,
+  putCartItem,
+  readCookie,
+} from "@/lib/api";
+import { DEFAULT_PARAMS, type CustomerDetails } from "@/lib/types";
+
+const CUSTOMER: CustomerDetails = {
+  customerName: "Ada",
+  email: "ada@example.com",
+  addressLine: "1 Way",
+  city: "London",
+  postalCode: "N1",
+  country: "GB",
+};
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+function setCookie(value: string | null) {
+  document.cookie =
+    value === null
+      ? "__Host-XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; secure"
+      : `__Host-XSRF-TOKEN=${value}; path=/; secure`;
+}
+
+type Call = { url: string; init: RequestInit; headers: Headers };
+
+/** Mocks fetch with a queue of responses (or functions producing them) and records calls. */
+function mockFetch(...responses: Array<Response | (() => Response)>) {
+  const calls: Call[] = [];
+  const spy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init = {}) => {
+    calls.push({ url: String(input), init, headers: new Headers(init.headers) });
+    const next = responses.shift();
+    if (!next) throw new Error(`unexpected fetch ${String(input)}`);
+    return typeof next === "function" ? next() : next;
+  });
+  return { calls, spy };
+}
+
+beforeEach(() => setCookie("token-1"));
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  setCookie(null);
+});
+
+describe("apiFetch", () => {
+  it("sends cookies same-origin and no CSRF header on GET", async () => {
+    const { calls } = mockFetch(json([]));
+    await apiFetch("/api/products");
+    expect(calls[0].url).toBe("/api/products");
+    expect(calls[0].init.credentials).toBe("same-origin");
+    expect(calls[0].headers.has("X-XSRF-TOKEN")).toBe(false);
+  });
+
+  it.each(["POST", "PUT", "PATCH", "DELETE"])("sends the CSRF cookie value as a header on %s", async (method) => {
+    const { calls } = mockFetch(json({}));
+    await apiFetch("/api/cart", { method });
+    expect(calls[0].headers.get("X-XSRF-TOKEN")).toBe("token-1");
+    expect(calls[0].init.credentials).toBe("same-origin");
+  });
+
+  it("fetches /api/session first when there is no CSRF cookie yet", async () => {
+    setCookie(null);
+    const { calls } = mockFetch(
+      () => {
+        setCookie("fresh");
+        return new Response(null, { status: 204 });
+      },
+      json({}),
+    );
+    await apiFetch("/api/cart/items", { method: "PUT" });
+    expect(calls.map((c) => c.url)).toEqual(["/api/session", "/api/cart/items"]);
+    expect(calls[1].headers.get("X-XSRF-TOKEN")).toBe("fresh");
+  });
+
+  it("shares one /api/session call between concurrent requests", async () => {
+    setCookie(null);
+    const calls: string[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      calls.push(url);
+      if (url === "/api/session") {
+        await new Promise((r) => setTimeout(r, 5));
+        setCookie("shared");
+        return new Response(null, { status: 204 });
+      }
+      return json({});
+    });
+    await Promise.all([1, 2, 3].map(() => apiFetch("/api/puzzle/generate", { method: "POST" })));
+    expect(calls.filter((u) => u === "/api/session")).toHaveLength(1);
+    expect(calls.filter((u) => u === "/api/puzzle/generate")).toHaveLength(3);
+  });
+
+  it("on 403 csrf refreshes the token once and retries", async () => {
+    const { calls } = mockFetch(
+      json({ error: "csrf" }, 403),
+      () => {
+        setCookie("token-2");
+        return new Response(null, { status: 204 });
+      },
+      json({ ok: true }),
+    );
+    const res = await apiFetch("/api/orders", {
+      method: "POST",
+      headers: { "X-Turnstile-Token": "t" },
+    });
+    expect(res.status).toBe(200);
+    expect(calls.map((c) => c.url)).toEqual(["/api/orders", "/api/session", "/api/orders"]);
+    expect(calls[2].headers.get("X-XSRF-TOKEN")).toBe("token-2");
+    expect(calls[2].headers.get("X-Turnstile-Token")).toBe("t");
+  });
+
+  it("retries at most once", async () => {
+    const { calls } = mockFetch(
+      json({ error: "csrf" }, 403),
+      new Response(null, { status: 204 }),
+      json({ error: "csrf" }, 403),
+    );
+    const res = await apiFetch("/api/cart", { method: "DELETE" });
+    expect(res.status).toBe(403);
+    expect(calls).toHaveLength(3);
+  });
+
+  it("doesn't retry other 403s", async () => {
+    const { calls } = mockFetch(json({ error: "turnstile_failed" }, 403));
+    const res = await apiFetch("/api/orders", { method: "POST" });
+    expect(res.status).toBe(403);
+    expect(calls).toHaveLength(1);
+  });
+});
+
+describe("api client", () => {
+  it("POSTs generation params as JSON", async () => {
+    const { calls } = mockFetch(json({ seedUsed: 42, piecePaths: [] }));
+    await generatePuzzle(DEFAULT_PARAMS);
+    expect(calls[0].url).toBe("/api/puzzle/generate");
+    expect(calls[0].init.method).toBe("POST");
+    expect(calls[0].headers.get("Content-Type")).toBe("application/json");
+    expect(JSON.parse(calls[0].init.body as string).ncols).toBe(DEFAULT_PARAMS.ncols);
+  });
+
+  it("maps API error codes to messages and keeps the code", async () => {
+    mockFetch(json({ error: "rate_limited" }, 429));
+    const err = await generatePuzzle(DEFAULT_PARAMS).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect((err as ApiError).code).toBe("rate_limited");
+    expect((err as ApiError).status).toBe(429);
+    expect((err as ApiError).message).toMatch(/too many requests/i);
+  });
+
+  it("surfaces unknown error strings as they are", async () => {
+    mockFetch(json({ error: "ncols must be 2..250" }, 400));
+    await expect(generatePuzzle(DEFAULT_PARAMS)).rejects.toThrow("ncols must be 2..250");
+  });
+
+  it("places an order with only the customer details and a Turnstile token", async () => {
+    const { calls } = mockFetch(
+      json({ orderRef: "ref-7", status: "PENDING_PAYMENT", totalCents: 9800, itemCount: 1 }),
+    );
+    const confirmation = await createOrder(CUSTOMER, "turnstile-token");
+    expect(confirmation.orderRef).toBe("ref-7");
+    expect(calls[0].url).toBe("/api/orders");
+    expect(calls[0].headers.get("X-Turnstile-Token")).toBe("turnstile-token");
+    expect(calls[0].headers.get("X-XSRF-TOKEN")).toBe("token-1");
+    const body = JSON.parse(calls[0].init.body as string);
+    expect(Object.keys(body).sort()).toEqual(Object.keys(CUSTOMER).sort());
+  });
+
+  it("exports with a Turnstile token and returns the SVG blob", async () => {
+    const { calls } = mockFetch(new Response("<svg/>", { status: 200 }));
+    const blob = await exportPuzzle(DEFAULT_PARAMS, "COLORED", "tok");
+    expect(await blob.text()).toBe("<svg/>");
+    expect(calls[0].url).toBe("/api/puzzle/export?mode=COLORED");
+    expect(calls[0].headers.get("X-Turnstile-Token")).toBe("tok");
+  });
+
+  it("reads and writes the server cart", async () => {
+    const view = { items: [], itemCount: 0, subtotalCents: 0 };
+    const { calls } = mockFetch(json(view), json(view));
+    await getCart();
+    await putCartItem({ productId: 3, quantity: 2 });
+    expect(calls[0].url).toBe("/api/cart");
+    expect(calls[1].url).toBe("/api/cart/items");
+    expect(calls[1].init.method).toBe("PUT");
+    expect(JSON.parse(calls[1].init.body as string)).toEqual({ productId: 3, quantity: 2 });
+  });
+});
+
+describe("readCookie", () => {
+  it("finds a cookie among others and decodes it", () => {
+    document.cookie = "other=1; path=/";
+    setCookie("a%2Fb");
+    expect(readCookie("__Host-XSRF-TOKEN")).toBe("a/b");
+    expect(readCookie("missing")).toBeNull();
+  });
+});

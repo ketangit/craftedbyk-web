@@ -36,3 +36,6 @@ yarn-error.log*
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Written by `next dev` (Next.js agent docs); not part of the repo
+/AGENTS.md

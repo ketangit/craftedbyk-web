@@ -1,0 +1,162 @@
+@import "tailwindcss";
+/* Brand tokens (CSS variables + the self-hosted Outfit @font-face), vendored verbatim: brand/README.md */
+@import "../brand/tokens.css";
+
+/*
+ * Brand → Tailwind. `inline` makes utilities read the brand variables directly
+ * (bg-espresso → var(--espresso)), so tokens.css stays the single source of the values.
+ */
+@theme inline {
+  --color-espresso: var(--espresso);
+  --color-terracotta: var(--terracotta);
+  --color-terracotta-bright: var(--terracotta-bright);
+  --color-cream: var(--cream);
+  --color-tagline: var(--tagline);
+  --color-birch: var(--birch);
+  --color-line: #e6dccd; /* hairlines on cream; not a brand colour, derived from cream/birch */
+  --color-preview: #26211c; /* dark ground behind puzzle previews (unchanged from fractal-forge) */
+
+  --font-sans: var(--font-display);
+  --font-display: var(--font-display);
+
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-full: var(--radius-full);
+
+  --spacing-s1: var(--space-1);
+  --spacing-s2: var(--space-2);
+  --spacing-s3: var(--space-3);
+  --spacing-s4: var(--space-4);
+}
+
+@layer base {
+  html {
+    background: var(--cream);
+    color: var(--espresso);
+    font-family: var(--font-display);
+    line-height: 1.55;
+  }
+
+  h1 {
+    font: var(--text-heading);
+    font-size: clamp(1.6rem, 4vw, 2rem);
+    letter-spacing: -0.01em;
+    margin-block: 0.67em;
+  }
+
+  h2 {
+    font: var(--text-subheading);
+    font-size: 1.4rem;
+    margin-block: 0.83em;
+  }
+
+  h3 {
+    font: var(--text-subheading);
+    margin-block: 0 0.75em;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--terracotta);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-md border border-line bg-white p-s3 shadow-[0_2px_12px_rgba(59,36,24,0.08)];
+  }
+
+  /* Primary actions: espresso with cream text (12.7:1). Terracotta is 4.48:1, logo and 24px+ only. */
+  .button {
+    @apply inline-flex cursor-pointer items-center justify-center gap-s1 rounded-sm border-[1.5px] border-espresso bg-espresso px-4.5 py-2.5 text-[0.95rem] font-semibold text-cream transition-colors hover:border-terracotta hover:bg-[#2a190f] disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .button-secondary {
+    @apply bg-transparent text-espresso hover:bg-espresso/5;
+  }
+
+  .muted {
+    @apply text-[0.92rem] text-tagline;
+  }
+
+  .price {
+    @apply text-lg font-bold;
+  }
+
+  .row {
+    @apply flex flex-wrap items-center gap-3;
+  }
+
+  .field {
+    @apply grid gap-1 text-[0.88rem] font-semibold;
+  }
+
+  .input {
+    @apply w-full rounded-sm border border-line bg-white px-2.5 py-2 text-[0.95rem] font-normal disabled:bg-cream disabled:text-tagline;
+  }
+
+  /* Designer controls and checkout form: labelled fields stacked in a grid. */
+  .controls {
+    @apply grid gap-3;
+  }
+
+  .controls > label:not(.checkbox) {
+    @apply grid gap-1 text-[0.88rem] font-semibold;
+  }
+
+  .controls :is(input:not([type="checkbox"], [type="radio"], [type="range"]), select) {
+    @apply w-full rounded-sm border border-line bg-white px-2.5 py-2 text-[0.95rem] font-normal disabled:bg-cream disabled:text-tagline;
+  }
+
+  .controls input[type="range"] {
+    @apply w-full accent-espresso;
+  }
+
+  .checkbox {
+    @apply flex items-center gap-2 text-[0.88rem] font-semibold;
+  }
+
+  .designer-layout {
+    @apply grid gap-5 md:grid-cols-[320px_1fr];
+  }
+
+  .preview-frame {
+    @apply rounded-md bg-preview p-3.5;
+  }
+
+  .preview-placeholder {
+    @apply grid aspect-square place-items-center text-[#9c8d7c];
+  }
+
+  .toggle-group {
+    @apply inline-flex overflow-hidden rounded-sm border border-line;
+  }
+
+  .toggle-group button {
+    @apply cursor-pointer bg-white px-4 py-2 text-[0.9rem];
+  }
+
+  .toggle-group button[aria-selected="true"] {
+    @apply bg-espresso font-semibold text-cream;
+  }
+
+  .alert-error {
+    @apply rounded-sm border border-[#efc7c7] bg-[#fbeaea] px-3 py-2.5 text-[0.9rem] text-[#a02c2c];
+  }
+
+  .alert-success {
+    @apply rounded-md border border-[#bfe4cb] bg-[#e8f6ec] p-4 text-[#1f6b3a];
+  }
+
+  .spec-table {
+    @apply w-full border-collapse text-[0.9rem];
+  }
+
+  .spec-table td {
+    @apply border-b border-line px-2 py-1.5;
+  }
+
+  .spec-table td:first-child {
+    @apply text-tagline;
+  }
+}
