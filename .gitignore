@@ -1,36 +1,38 @@
-# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+# Secrets baseline (design-spec PLAN.md §2.10). Never commit secret values.
+# .env.development / .env.example may hold public values only.
+.env*
+!.env.development
+!.env.example
+*.pem
+*.key
+*-key.json
+*.p12
+*.tfvars
+*.tfstate*
+.terraform/
 
-# dependencies
+# Dependencies
 /node_modules
-/.pnp
-.pnp.js
 
-# testing
+# Testing
 /coverage
 
-# next.js
+# Next.js
 /.next/
 /out/
+*.tsbuildinfo
+next-env.d.ts
 
-# production
-/build
+# Wrangler local state
+.wrangler/
 
-# misc
-.DS_Store
-*.pem
-
-# debug
+# Debug logs
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
-# local env files
-.env*.local
-.env
-
-# vercel
-.vercel
-
-# typescript
-*.tsbuildinfo
-next-env.d.ts
+# Editors and OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
