@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { inlineScripts, sha256Source } from "../scripts/csp-hashes.mjs";
+import { inlineScripts, pagePath, renderHeaders, sha256Source } from "../scripts/csp-hashes.mjs";
 import { dottedName } from "../scripts/flatten-rsc.mjs";
 
 const headers = readFileSync(join(__dirname, "..", "public", "_headers"), "utf8");
@@ -70,6 +70,43 @@ describe("csp-hashes", () => {
   it("produces CSP sha256 sources", () => {
     // echo -n "alert(1)" | openssl dgst -sha256 -binary | base64
     expect(sha256Source("alert(1)")).toBe("'sha256-bhHHL3z2vDgxUt0W3dWQOrprscmda2Y5pLsLg4GF+pI='");
+  });
+});
+
+describe("csp-hashes per page", () => {
+  it("maps exported files to the paths that Pages serves", () => {
+    expect(pagePath("index.html")).toBe("/");
+    expect(pagePath("ref.html")).toBe("/ref");
+    expect(pagePath(join("a", "b.html"))).toBe("/a/b");
+    expect(pagePath(join("docs", "index.html"))).toBe("/docs/");
+    expect(pagePath("404.html")).toBeNull();
+    expect(pagePath("_not-found.html")).toBeNull();
+  });
+
+  it("writes the fallback CSP, then one detaching rule for each page", () => {
+    const out = renderHeaders(
+      headers,
+      new Map([
+        ["/ref", new Set(["'sha256-r'"])],
+        ["/", new Set(["'sha256-i'"])],
+      ]),
+      new Set(["'sha256-404'"]),
+    );
+    expect(out).not.toContain("__INLINE_SCRIPT_HASHES__");
+    const lines = out.split("\n");
+    const fallback = lines.findIndex((l) => l.includes("'sha256-404'"));
+    const ref = lines.indexOf("/ref");
+    // The detach must come after the broader /* rule, or Pages ignores it.
+    expect(ref).toBeGreaterThan(fallback);
+    expect(lines[ref + 1]).toBe("  ! Content-Security-Policy");
+    expect(lines[ref + 2]).toMatch(/^ {2}Content-Security-Policy: default-src 'self'; script-src 'self' https:\/\/challenges\.cloudflare\.com 'sha256-r';/);
+    expect(lines[ref + 2]).not.toContain("'sha256-i'");
+    expect(lines.indexOf("/")).toBeLessThan(ref); // sorted
+  });
+
+  it("fails when a page CSP would be over the Pages line limit", () => {
+    const many = new Set(Array.from({ length: 60 }, (_, i) => `'sha256-${"x".repeat(43)}${i}'`));
+    expect(() => renderHeaders(headers, new Map([["/", many]]), new Set())).toThrow(/2000/);
   });
 });
 

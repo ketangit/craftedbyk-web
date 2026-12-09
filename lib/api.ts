@@ -2,8 +2,8 @@ import type {
   CartItemRequest,
   CartView,
   CustomerDetails,
-  ExportMode,
   GenerateResponse,
+  OpsOrder,
   OrderConfirmation,
   Product,
   PuzzleParams,
@@ -43,6 +43,9 @@ const MESSAGES: Record<string, string> = {
   session_required: "Your session expired. Please add the items to your cart again.",
   origin_not_allowed: "This request isn't allowed from this page.",
   unknown_product: "That product is no longer available.",
+  order_not_found: "No order has that number. Orders are kept in memory until Milestone 2: use the puzzle link instead.",
+  seed_required: "This puzzle has no fixed seed.",
+  forbidden: "You are not signed in as an operator.",
 };
 
 export function readCookie(name: string): string | null {
@@ -149,16 +152,15 @@ export async function generatePuzzle(params: PuzzleParams): Promise<GenerateResp
   return json(await apiFetch("/api/puzzle/generate", { method: "POST", ...jsonBody(params) }));
 }
 
-/** Needs a fresh Turnstile token (one per export). */
-export async function exportPuzzle(
-  params: PuzzleParams,
-  mode: ExportMode,
-  turnstileToken: string,
-): Promise<Blob> {
-  const res = await apiFetch(`/api/puzzle/export?mode=${encodeURIComponent(mode)}`, {
-    method: "POST",
-    ...jsonBody(params, { [TURNSTILE_HEADER]: turnstileToken }),
-  });
+// Laser operator (/ops). Cloudflare Access protects these paths; the API checks the Access JWT.
+
+export async function getOpsOrder(ref: string): Promise<OpsOrder> {
+  return json(await apiFetch(`/api/ops/orders/${encodeURIComponent(ref)}`));
+}
+
+/** One LightBurn-ready SVG: colored pieces, the mirrored QR code of the /ref link, cut lines. */
+export async function opsPuzzleSvg(params: PuzzleParams): Promise<Blob> {
+  const res = await apiFetch("/api/ops/puzzle.svg", { method: "POST", ...jsonBody(params) });
   return (await ensureOk(res)).blob();
 }
 

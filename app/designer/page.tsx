@@ -6,73 +6,19 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { useCart } from "@/components/CartContext";
 import PreviewToggle from "@/components/PreviewToggle";
 import PuzzlePreview from "@/components/PuzzlePreview";
-import Turnstile, { type TurnstileHandle } from "@/components/Turnstile";
-import { downloadBlob, exportPuzzle, generatePuzzle } from "@/lib/api";
+import { generatePuzzle } from "@/lib/api";
 import { formatPrice } from "@/lib/cart";
+import { paramsFromQuery } from "@/lib/deeplink";
+import { circleGeometry } from "@/lib/geometry";
 import { assignPieceColors } from "@/lib/palette";
 import {
-  DEFAULT_PARAMS,
   MATERIAL_LABELS,
-  type ExportMode,
   type GenerateResponse,
   type Material,
   type PuzzleParams,
 } from "@/lib/types";
 
 const Puzzle3D = dynamic(() => import("@/components/Puzzle3D"), { ssr: false });
-
-const EXPORTS: Array<{ mode: ExportMode; label: string; hint: string }> = [
-  {
-    mode: "NON_OVERLAP",
-    label: "SVG · laser (non-overlapping)",
-    hint: "Each edge cut once: feed it straight to the laser cutter.",
-  },
-  {
-    mode: "NON_OVERLAP_SINGLE_PATH",
-    label: "SVG · laser, single path",
-    hint: "The same cuts as one path element; plays nicer with Trotec controllers.",
-  },
-  {
-    mode: "OVERLAP",
-    label: "SVG · CNC (contoured pieces)",
-    hint: "Every piece individually contoured, for milling or replacement pieces.",
-  },
-  {
-    mode: "COLORED",
-    label: "SVG · colored solution sheet",
-    hint: "Filled pieces for the box cover or as the solution.",
-  },
-];
-
-const NUMERIC_KEYS = [
-  "seed",
-  "ncols",
-  "nrows",
-  "tileRadius",
-  "frame",
-  "frameCorner",
-  "minPieceSize",
-  "maxPieceSize",
-  "panelDiameter",
-] as const;
-
-/** Builds designer params from a query string; unknown/invalid values keep defaults. */
-function paramsFromQuery(search: string): PuzzleParams {
-  const q = new URLSearchParams(search);
-  const p: PuzzleParams = { ...DEFAULT_PARAMS };
-  for (const key of NUMERIC_KEYS) {
-    const v = Number(q.get(key));
-    if (q.has(key) && Number.isFinite(v)) p[key] = v;
-  }
-  // pieceWidth (one tile/bump, mm) = 2 × tileRadius, same alias as the API.
-  const pw = Number(q.get("pieceWidth"));
-  if (q.has("pieceWidth") && Number.isFinite(pw) && pw > 0) p.tileRadius = pw / 2;
-  const shape = q.get("shape");
-  if (shape === "CIRCULAR" || shape === "OCTAGONAL" || shape === "SQUARE") p.shape = shape;
-  const panel = q.get("panelShape");
-  if (panel === "SQUARE" || panel === "CIRCLE") p.panelShape = panel;
-  return p;
-}
 
 export default function DesignerPage() {
   return (
@@ -83,7 +29,7 @@ export default function DesignerPage() {
 }
 
 function Designer() {
-  // Deep link (e.g. the QR code engraved on a puzzle's bottom panel):
+  // Deep link (the operator and shared links; the QR code on a puzzle opens /ref instead):
   // /designer?seed=2468&ncols=19&nrows=19&pieceWidth=12&frame=9&...
   // useSearchParams makes this part client-rendered in the static export, so the initial state
   // can come straight from the URL.
@@ -98,9 +44,6 @@ function Designer() {
   const [material, setMaterial] = useState<Material>("BIRCH_PLY");
   const [added, setAdded] = useState(false);
   const [adding, setAdding] = useState(false);
-  const [exporting, setExporting] = useState<ExportMode | null>(null);
-  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
-  const turnstile = useRef<TurnstileHandle>(null);
   const cart = useCart();
   const generationRef = useRef(0);
 
@@ -142,26 +85,12 @@ function Designer() {
       });
   }, [initial]);
 
-  /** Pinned params reproducing exactly what is previewed (ND seed resolved). */
+  /**
+   * Pinned params that reproduce exactly the puzzle in the preview: the params of the shown result
+   * (not the form, which can have changes that are not generated yet), with the resolved seed.
+   */
   const pinnedParams = (): PuzzleParams | null =>
-    result ? { ...params, seed: result.seedUsed, nonDeterministic: false } : null;
-
-  /** Each export spends the current Turnstile token; the widget then solves a fresh one. */
-  const download = async (mode: ExportMode) => {
-    const pinned = pinnedParams();
-    if (!pinned || !turnstileToken) return;
-    setExporting(mode);
-    setError(null);
-    try {
-      const blob = await exportPuzzle(pinned, mode, turnstileToken);
-      downloadBlob(blob, `jigsaw-${mode.toLowerCase()}-seed${Math.round(pinned.seed)}.svg`);
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      turnstile.current?.reset();
-      setExporting(null);
-    }
-  };
+    result ? { ...genParams, seed: result.seedUsed, nonDeterministic: false } : null;
 
   /** The API names the line and prices it; the client sends only the pinned spec and material. */
   const addToCart = async () => {
@@ -184,28 +113,9 @@ function Designer() {
   const widthMm = isCircle ? params.panelDiameter : params.ncols * 2 * params.tileRadius + 2 * params.frame;
   const heightMm = isCircle ? params.panelDiameter : params.nrows * 2 * params.tileRadius + 2 * params.frame;
 
-  // Geometry for the circular panel, derived from the params the *result* was
-  // generated with (so it always matches the framePath the backend returned).
-  // The grid is centred on the disc; the outer circle (diameter) is the coaster
-  // edge and the inner circle (outer − frame) is the puzzle area the pieces are
-  // clipped to. Memoised so the 3D clip object stays referentially stable.
-  const circle = useMemo(() => {
-    if (genParams.panelShape !== "CIRCLE") return null;
-    const outerR = genParams.panelDiameter / 2;
-    const innerR = Math.max(0, outerR - genParams.frame);
-    const cx = genParams.frame + genParams.ncols * genParams.tileRadius;
-    const cy = genParams.frame + genParams.nrows * genParams.tileRadius;
-    const circlePath = (r: number) =>
-      `M${cx - r},${cy} A ${r} ${r} 0 0,1 ${cx + r} ${cy} A ${r} ${r} 0 0,1 ${cx - r} ${cy} Z`;
-    return {
-      cx,
-      cy,
-      outerR,
-      innerR,
-      viewBox: `${cx - outerR} ${cy - outerR} ${genParams.panelDiameter} ${genParams.panelDiameter}`,
-      clipPathD: circlePath(innerR),
-    };
-  }, [genParams]);
+  // Circular panel geometry from the params of the shown result. Memoised so the 3D clip object
+  // stays referentially stable.
+  const circle = useMemo(() => circleGeometry(genParams), [genParams]);
 
   // Bright per-piece colours, assigned so no two touching pieces match.
   const pieceColors = useMemo(
@@ -423,31 +333,6 @@ function Designer() {
                         ? "Adding…"
                         : `Add to cart · ${formatPrice(result.priceCentsByMaterial[material])}`}
                   </button>
-                </div>
-              </div>
-
-              <div className="card mt-4">
-                <h3>Download cut files</h3>
-                <div className="grid gap-3">
-                  {EXPORTS.map((e) => (
-                    <div className="row justify-between" key={e.mode}>
-                      <div className="min-w-[220px] flex-1">
-                        <strong className="text-[0.92rem] font-semibold">{e.label}</strong>
-                        <div className="muted">{e.hint}</div>
-                      </div>
-                      <button
-                        className="button button-secondary"
-                        onClick={() => download(e.mode)}
-                        disabled={!turnstileToken || exporting !== null}
-                      >
-                        {exporting === e.mode ? "Preparing…" : "Download"}
-                      </button>
-                    </div>
-                  ))}
-                  <Turnstile ref={turnstile} action="export" onToken={setTurnstileToken} />
-                  {!turnstileToken && (
-                    <p className="muted m-0">Downloads unlock once the bot check above is complete.</p>
-                  )}
                 </div>
               </div>
             </>

@@ -38,11 +38,24 @@ export interface GenerateResponse {
   priceCentsByMaterial: Record<Material, number>;
 }
 
-export type ExportMode =
-  | "OVERLAP"
-  | "NON_OVERLAP"
-  | "NON_OVERLAP_SINGLE_PATH"
-  | "COLORED";
+/** GET /api/ops/orders/{ref}: one line of an order, for the laser operator. */
+export interface OpsLine {
+  name: string;
+  material: Material;
+  quantity: number;
+  params: PuzzleParams;
+  refId: string;
+  refUrl: string;
+}
+
+/** What the laser operator sees of an order (no email or postal address). */
+export interface OpsOrder {
+  orderRef: string;
+  status: string;
+  createdAt: string;
+  customerName: string;
+  items: OpsLine[];
+}
 
 export interface Product {
   id: number;

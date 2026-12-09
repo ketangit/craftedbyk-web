@@ -10,11 +10,14 @@ This repository contains the home page and the storefront for `https://craftedby
 
 | Path | Contents |
 |---|---|
-| `app/` | Pages: `/`, `/shop`, `/product`, `/designer`, `/cart` |
+| `app/` | Pages: `/`, `/shop`, `/product`, `/designer`, `/cart`, `/ref` (public puzzle picture), `/ops` (laser operator, Cloudflare Access) |
 | `components/` | `CartContext`, `Turnstile`, `Puzzle3D`, `PuzzlePreview`, `ProductCard`, `SiteNav`, `PreviewToggle` |
 | `lib/api.ts` | `apiFetch()`: the only function that calls the API |
 | `lib/cart.ts` | Cart helper functions. The cart is on the server. |
 | `lib/palette.ts` | Piece colors for the previews |
+| `lib/refcode.ts` | Ref ID: the puzzle parameters in the `/ref?<id>` link (format v1, frozen) |
+| `lib/deeplink.ts` | Designer deep links, `/ref` IDs and the operator input parser |
+| `lib/geometry.ts`, `lib/png.ts` | Circle-panel geometry; SVG preview to PNG in the browser |
 | `brand/`, `public/brand/` | Brand copies from `design-spec` (refer to `brand/README.md`) |
 | `public/_headers` | Response headers and CSP for Cloudflare Pages |
 | `scripts/` | Steps after the build: `flatten-rsc.mjs`, `csp-hashes.mjs` |
@@ -40,14 +43,18 @@ This repository contains the home page and the storefront for `https://craftedby
 
 - **API calls:** `apiFetch()` sends cookies (`credentials: "same-origin"` in production). For each request that is not `GET`, `HEAD` or `OPTIONS`, it sends the value of the cookie `__Host-XSRF-TOKEN` in the header `X-XSRF-TOKEN`. If the response is `403 csrf`, it calls `GET /api/session` one time and tries the request again one time.
 - **Cart:** `CartContext` uses `GET`, `PUT`, `PATCH` and `DELETE` on `/api/cart`. The browser does not keep a cart.
-- **Turnstile:** the cart page (action `order`) and the designer (action `export`) show the widget. Each order or export sends a new token in `X-Turnstile-Token`. The site key comes from `NEXT_PUBLIC_TURNSTILE_SITE_KEY` at build time. CI uses the GitHub variable `TURNSTILE_SITE_KEY`. The workstation uses the test key `1x00000000000000000000AA`.
-- **Headers:** `public/_headers` sets the CSP. The CSP permits `'self'` and `https://challenges.cloudflare.com` (Turnstile). `Permissions-Policy` contains `payment=()`. There are no Stripe hosts.
+- **Turnstile:** only the cart page (action `order`) shows the widget. Each order sends a new token in `X-Turnstile-Token`. The site key comes from `NEXT_PUBLIC_TURNSTILE_SITE_KEY` at build time. CI uses the GitHub variable `TURNSTILE_SITE_KEY`. The workstation uses the test key `1x00000000000000000000AA`.
+- **Designer:** shoppers customize the puzzle and add it to the cart. There is no cut-file download. The cart gets the parameters of the shown result (`genParams` with `seedUsed`), not unsaved form changes.
+- **`/ref?<id>`:** the QR code on the back of a puzzle opens it. The page decodes the ID (`lib/refcode.ts`), calls `POST /api/puzzle/generate` and shows the colored preview as a PNG (made in the browser). No database.
+- **`/ops`:** the laser operator enters an order number (or a ref ID, `/ref` link or designer link) and downloads one LightBurn SVG for each puzzle from `POST /api/ops/puzzle.svg`. Cloudflare Access protects `/ops` and `/api/ops/*`. The navigation does not link to it.
+- **Headers:** `public/_headers` sets the CSP. `scripts/csp-hashes.mjs` writes one CSP for each page (a rule that detaches the `/*` CSP and sets the page's own hashes), so each line stays under the Pages limit of 2,000 characters. The CSP permits `'self'` and `https://challenges.cloudflare.com` (Turnstile). `Permissions-Policy` contains `payment=()`. There are no Stripe hosts.
 - **Brand:** `app/globals.css` maps the variables of `brand/tokens.css` to Tailwind with `@theme inline`.
 
 ## Rules that you must keep
 
 - Do not add `'unsafe-inline'` to `script-src`.
 - `lib/palette.ts` and `CircleFractalJigsaw.assignPieceColors` in `craftedbyk-api` must use the same palette and the same color rule. Then the preview matches the exported file.
+- **Ref ID format v1 is frozen:** QR codes are engraved on puzzles. `lib/refcode.ts` and `RefCode.java` in `craftedbyk-api` must pass the same `tests/fixtures/refcode-vectors.json`. Do not change the vectors. A new format needs a new version byte.
 - 3D preview (`components/Puzzle3D.tsx`): the coaster mode clips with 96 radial planes and centers on the disc center. The baseboard color is Bark Brown `#4A3526`.
 - Do not change the files in `brand/` here. Change them in `design-spec`, then copy them again and update the source commit in `brand/README.md`.
 - The path alias `@/*` points to the repository root. TypeScript `strict` stays on.
