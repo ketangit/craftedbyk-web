@@ -1,6 +1,8 @@
 # Cloudflare Pages response headers (copied to out/_headers by `next build`).
 # The script-src placeholder is replaced after the build by scripts/csp-hashes.mjs with the
-# SHA-256 of every inline <script> Next emitted, so script-src needs no 'unsafe-inline'.
+# SHA-256 of the inline <script> elements that Next emitted, so script-src needs no 'unsafe-inline'.
+# The script writes one CSP for each page (a rule after this one that detaches this CSP), so the
+# line stays under the Pages limit of 2,000 characters. This CSP stays for the 404 page and assets.
 # style-src keeps 'unsafe-inline': React style attributes can't be hashed.
 # Turnstile is the only third-party origin. Milestone 2 adds Stripe; M1 has none.
 /*

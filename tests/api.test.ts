@@ -3,7 +3,8 @@ import {
   ApiError,
   apiFetch,
   createOrder,
-  exportPuzzle,
+  getOpsOrder,
+  opsPuzzleSvg,
   generatePuzzle,
   getCart,
   putCartItem,
@@ -174,12 +175,26 @@ describe("api client", () => {
     expect(Object.keys(body).sort()).toEqual(Object.keys(CUSTOMER).sort());
   });
 
-  it("exports with a Turnstile token and returns the SVG blob", async () => {
+  it("gets the operator SVG with the CSRF header and no Turnstile", async () => {
     const { calls } = mockFetch(new Response("<svg/>", { status: 200 }));
-    const blob = await exportPuzzle(DEFAULT_PARAMS, "COLORED", "tok");
+    const blob = await opsPuzzleSvg(DEFAULT_PARAMS);
     expect(await blob.text()).toBe("<svg/>");
-    expect(calls[0].url).toBe("/api/puzzle/export?mode=COLORED");
-    expect(calls[0].headers.get("X-Turnstile-Token")).toBe("tok");
+    expect(calls[0].url).toBe("/api/ops/puzzle.svg");
+    expect(calls[0].init.method).toBe("POST");
+    expect(calls[0].headers.get("X-XSRF-TOKEN")).toBe("token-1");
+    expect(calls[0].headers.has("X-Turnstile-Token")).toBe(false);
+    expect(JSON.parse(calls[0].init.body as string)).toEqual(DEFAULT_PARAMS);
+  });
+
+  it("reads an order for the operator and explains a lost order", async () => {
+    const { calls } = mockFetch(
+      new Response(JSON.stringify({ error: "order_not_found" }), {
+        status: 404,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+    await expect(getOpsOrder("abc/def")).rejects.toThrow(/puzzle link/);
+    expect(calls[0].url).toBe("/api/ops/orders/abc%2Fdef");
   });
 
   it("reads and writes the server cart", async () => {
