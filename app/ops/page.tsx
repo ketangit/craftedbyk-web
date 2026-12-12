@@ -228,15 +228,18 @@ function OpsWork({ onExpired }: { onExpired: () => void }) {
       <div className="card mt-6">
         <h3>LightBurn</h3>
         <ol className="m-0 grid gap-1 pl-5">
-          <li>Open the SVG. The size is in millimetres. Each color is one layer.</li>
           <li>
-            Black: cut. Blue (<code>#0000FF</code>): the QR code, fill-engrave. The piece colors:
-            set them to &ldquo;Output off&rdquo; (or use them to print).
+            Open the SVG. The size is in millimetres. Each color is one layer. The file has two
+            parts side by side: the bottom part (left) and the puzzle (right).
           </li>
           <li>
-            Engrave the QR code first, with only the blue layer on. Then flip the board left to
-            right on the same jig, and cut with only the black layer on. The QR code is mirrored in
-            the file, so it reads correctly on the back.
+            Black: cut (both outlines and the puzzle). Blue (<code>#0000FF</code>): fill-engrave on
+            the bottom part (QR code, K mark, craftedbyk.com). The piece colors: set them to
+            &ldquo;Output off&rdquo; (or use them to print).
+          </li>
+          <li>
+            Run the blue layer first, then the black layer. Nothing is mirrored, and the board is
+            not flipped.
           </li>
         </ol>
       </div>
