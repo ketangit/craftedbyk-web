@@ -1,10 +1,8 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { useCart } from "@/components/CartContext";
-import PreviewToggle from "@/components/PreviewToggle";
 import PuzzlePreview from "@/components/PuzzlePreview";
 import { fetchProduct, generatePuzzle } from "@/lib/api";
 import { formatPrice } from "@/lib/cart";
@@ -15,8 +13,6 @@ import {
   type Product,
 } from "@/lib/types";
 
-const Puzzle3D = dynamic(() => import("@/components/Puzzle3D"), { ssr: false });
-
 function ProductView() {
   const search = useSearchParams();
   const id = Number(search.get("id"));
@@ -24,7 +20,6 @@ function ProductView() {
 
   const [product, setProduct] = useState<Product | null>(null);
   const [preview, setPreview] = useState<GenerateResponse | null>(null);
-  const [view, setView] = useState<"2d" | "3d">("3d");
   const [added, setAdded] = useState(false);
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -97,32 +92,19 @@ function ProductView() {
         </div>
         {addError && <div className="alert-error mt-3">{addError}</div>}
         <p className="muted mt-3.5">
-          Rotate the 3D preview with your mouse or finger — this is the exact puzzle you will
-          receive, rendered from its generator seed.
+          This is the exact puzzle you will receive, drawn from its generator seed.
         </p>
       </div>
 
       <div>
-        <div className="row mb-2.5 justify-end">
-          <PreviewToggle view={view} onChange={setView} />
-        </div>
         <div className="preview-frame">
           {!preview && <div className="preview-placeholder">Generating preview…</div>}
-          {preview && view === "2d" && (
+          {preview && (
             <PuzzlePreview
               widthMm={preview.widthMm}
               heightMm={preview.heightMm}
               piecePaths={preview.piecePaths}
               framePath={preview.framePath}
-            />
-          )}
-          {preview && view === "3d" && (
-            <Puzzle3D
-              widthMm={preview.widthMm}
-              heightMm={preview.heightMm}
-              piecePaths={preview.piecePaths}
-              material={product.material}
-              thickness={product.material === "WALNUT" ? 4 : 3}
             />
           )}
         </div>

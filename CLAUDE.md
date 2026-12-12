@@ -4,14 +4,14 @@ This repository contains the home page and the storefront for `https://craftedby
 
 ## Contents
 
-- Next.js 16 static export (`output: "export"`, output folder `out/`, Turbopack builder), React 19, TypeScript 7 (`strict`), Tailwind CSS 4, three.js.
+- Next.js 16 static export (`output: "export"`, output folder `out/`, Turbopack builder), React 19, TypeScript 7 (`strict`), Tailwind CSS 4.
 - Cloudflare Pages, project `craftedbyk-web`, Direct Upload. Only GitHub Actions deploys it (`cloudflare/wrangler-action`, pinned to a SHA).
 - The website calls the API on the same origin: `/api/*` (the gateway Worker). On the workstation, `.env.development` sets `NEXT_PUBLIC_API_BASE=http://localhost:8080`. This file contains public values only.
 
 | Path | Contents |
 |---|---|
 | `app/` | Pages: `/`, `/shop`, `/product`, `/designer`, `/cart`, `/ref` (public puzzle picture), `/ops` (laser operator, Cloudflare Access) |
-| `components/` | `CartContext`, `Turnstile`, `Puzzle3D`, `PuzzlePreview`, `ProductCard`, `SiteNav`, `PreviewToggle` |
+| `components/` | `CartContext`, `Turnstile`, `PuzzlePreview`, `ProductCard`, `SiteNav` |
 | `lib/api.ts` | `apiFetch()`: the only function that calls the API |
 | `lib/cart.ts` | Cart helper functions. The cart is on the server. |
 | `lib/palette.ts` | Piece colors for the previews |
@@ -55,7 +55,7 @@ This repository contains the home page and the storefront for `https://craftedby
 - Do not add `'unsafe-inline'` to `script-src`.
 - `lib/palette.ts` and `CircleFractalJigsaw.assignPieceColors` in `craftedbyk-api` must use the same palette and the same color rule. Then the preview matches the exported file.
 - **Ref ID format v1 is frozen:** QR codes are engraved on puzzles. `lib/refcode.ts` and `RefCode.java` in `craftedbyk-api` must pass the same `tests/fixtures/refcode-vectors.json`. Do not change the vectors. A new format needs a new version byte.
-- 3D preview (`components/Puzzle3D.tsx`): the coaster mode clips with 96 radial planes and centers on the disc center. The baseboard color is Bark Brown `#4A3526`.
+- There is no 3D preview. Do not add three.js or a WebGL viewer.
 - Do not change the files in `brand/` here. Change them in `design-spec`, then copy them again and update the source commit in `brand/README.md`.
 - The path alias `@/*` points to the repository root. TypeScript `strict` stays on.
 

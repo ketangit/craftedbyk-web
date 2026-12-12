@@ -1,10 +1,8 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useCart } from "@/components/CartContext";
-import PreviewToggle from "@/components/PreviewToggle";
 import PuzzlePreview from "@/components/PuzzlePreview";
 import { generatePuzzle } from "@/lib/api";
 import { formatPrice } from "@/lib/cart";
@@ -17,8 +15,6 @@ import {
   type Material,
   type PuzzleParams,
 } from "@/lib/types";
-
-const Puzzle3D = dynamic(() => import("@/components/Puzzle3D"), { ssr: false });
 
 export default function DesignerPage() {
   return (
@@ -40,7 +36,6 @@ function Designer() {
   const [result, setResult] = useState<GenerateResponse | null>(null);
   const [busy, setBusy] = useState(true); // the deep-link generation starts on mount
   const [error, setError] = useState<string | null>(null);
-  const [view, setView] = useState<"2d" | "3d">("2d");
   const [material, setMaterial] = useState<Material>("BIRCH_PLY");
   const [added, setAdded] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -113,8 +108,7 @@ function Designer() {
   const widthMm = isCircle ? params.panelDiameter : params.ncols * 2 * params.tileRadius + 2 * params.frame;
   const heightMm = isCircle ? params.panelDiameter : params.nrows * 2 * params.tileRadius + 2 * params.frame;
 
-  // Circular panel geometry from the params of the shown result. Memoised so the 3D clip object
-  // stays referentially stable.
+  // Circular panel geometry from the params of the shown result.
   const circle = useMemo(() => circleGeometry(genParams), [genParams]);
 
   // Bright per-piece colours, assigned so no two touching pieces match.
@@ -127,7 +121,7 @@ function Designer() {
     <>
       <h1>Puzzle designer</h1>
       <p className="muted">
-        The full puzzle generator, with live pricing, a 3D preview and ordering.
+        The full puzzle generator, with live pricing, a preview and ordering.
       </p>
       <div className="designer-layout">
         <div className="card controls">
@@ -274,7 +268,6 @@ function Designer() {
                 </>
               )}
             </div>
-            <PreviewToggle view={view} onChange={setView} />
           </div>
 
           {error && <div className="alert-error mb-2.5" role="alert">{error}</div>}
@@ -285,7 +278,7 @@ function Designer() {
                 {busy ? "Generating…" : "Press Generate"}
               </div>
             )}
-            {result && view === "2d" && (
+            {result && (
               <PuzzlePreview
                 widthMm={result.widthMm}
                 heightMm={result.heightMm}
@@ -293,17 +286,6 @@ function Designer() {
                 framePath={result.framePath}
                 viewBox={circle?.viewBox}
                 clipPathD={circle?.clipPathD}
-                pieceColors={pieceColors}
-              />
-            )}
-            {result && view === "3d" && (
-              <Puzzle3D
-                widthMm={result.widthMm}
-                heightMm={result.heightMm}
-                piecePaths={result.piecePaths}
-                material={material}
-                thickness={material === "WALNUT" ? 4 : 3}
-                clip={circle ? { cx: circle.cx, cy: circle.cy, outerR: circle.outerR, innerR: circle.innerR } : undefined}
                 pieceColors={pieceColors}
               />
             )}

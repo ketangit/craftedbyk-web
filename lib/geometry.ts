@@ -1,10 +1,6 @@
 import type { PuzzleParams } from "./types";
 
 export interface CircleGeometry {
-  cx: number;
-  cy: number;
-  outerR: number;
-  innerR: number;
   viewBox: string;
   clipPathD: string;
 }
@@ -24,10 +20,6 @@ export function circleGeometry(p: PuzzleParams): CircleGeometry | null {
   const circlePath = (r: number) =>
     `M${cx - r},${cy} A ${r} ${r} 0 0,1 ${cx + r} ${cy} A ${r} ${r} 0 0,1 ${cx - r} ${cy} Z`;
   return {
-    cx,
-    cy,
-    outerR,
-    innerR,
     viewBox: `${cx - outerR} ${cy - outerR} ${p.panelDiameter} ${p.panelDiameter}`,
     clipPathD: circlePath(innerR),
   };
