@@ -234,7 +234,7 @@ function OpsWork({ onExpired }: { onExpired: () => void }) {
           </li>
           <li>
             Black: cut (both outlines and the puzzle). Blue (<code>#0000FF</code>): fill-engrave on
-            the bottom part (QR code, K mark, CraftedByK). The piece colors: set them to
+            the bottom part (QR code, K mark, craftedbyk.com). The piece colors: set them to
             &ldquo;Output off&rdquo; (or use them to print).
           </li>
           <li>
