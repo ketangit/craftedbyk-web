@@ -31,7 +31,7 @@ export default function HomePage() {
           <p className="muted text-[1.05rem]">
             Every CraftedByK puzzle is procedurally generated: winding, dragon-curve-like pieces
             that interlock like nothing you have solved before. Pick a classic from the shop, or
-            design your own from scratch and preview it in 3D before you buy.
+            design your own from scratch and preview it before you buy.
           </p>
           <div className="row mt-4.5">
             <Link href="/designer" className="button">

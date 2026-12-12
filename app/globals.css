@@ -128,18 +128,6 @@
     @apply grid aspect-square place-items-center text-[#9c8d7c];
   }
 
-  .toggle-group {
-    @apply inline-flex overflow-hidden rounded-sm border border-line;
-  }
-
-  .toggle-group button {
-    @apply cursor-pointer bg-white px-4 py-2 text-[0.9rem];
-  }
-
-  .toggle-group button[aria-selected="true"] {
-    @apply bg-espresso font-semibold text-cream;
-  }
-
   .alert-error {
     @apply rounded-sm border border-[#efc7c7] bg-[#fbeaea] px-3 py-2.5 text-[0.9rem] text-[#a02c2c];
   }
