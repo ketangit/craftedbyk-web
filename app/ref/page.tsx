@@ -1,47 +1,39 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
-import PuzzlePreview from "@/components/PuzzlePreview";
-import { downloadBlob, generatePuzzle } from "@/lib/api";
+import { useEffect, useState } from "react";
+import PuzzleImage from "@/components/PuzzleImage";
+import { ApiError, downloadBlob, getRefInfo, previewBlob } from "@/lib/api";
 import { refIdFromSearch } from "@/lib/deeplink";
-import { circleGeometry } from "@/lib/geometry";
-import { assignPieceColors } from "@/lib/palette";
-import { svgToPng } from "@/lib/png";
-import { decodeRef } from "@/lib/refcode";
-import type { GenerateResponse, PuzzleParams } from "@/lib/types";
+import type { RefInfo } from "@/lib/types";
 
 type State =
   | { status: "loading" }
   | { status: "invalid" }
   | { status: "error"; message: string }
-  | { status: "ready"; id: string; params: PuzzleParams; result: GenerateResponse };
+  | { status: "ready"; id: string; info: RefInfo };
 
 /**
- * `/ref?<id>`: the page that the QR code on the back of a puzzle opens. The ID holds all the
- * generator parameters (lib/refcode.ts), so the page regenerates the puzzle and shows it as a PNG.
- * No database.
+ * `/ref?<id>`: the page that the QR code on the back of a puzzle opens. Only the API can read the
+ * ID. The page shows the sizes (`GET /api/puzzle/ref/{id}`) and the watermarked picture
+ * (`GET /api/puzzle/preview/{id}.png`). No database.
  */
 export default function RefPage() {
   const [state, setState] = useState<State>({ status: "loading" });
-  const [png, setPng] = useState<{ blob: Blob; url: string } | null>(null);
-  const [pngError, setPngError] = useState<string | null>(null);
-  const previewRef = useRef<HTMLDivElement>(null);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   useEffect(() => {
     let live = true;
-    Promise.resolve(refIdFromSearch(window.location.search))
-      .then(async (id) => {
-        const params = decodeRef(id);
-        if (!params) {
-          if (live) setState({ status: "invalid" });
-          return;
-        }
-        const result = await generatePuzzle(params);
-        if (live) setState({ status: "ready", id, params, result });
+    const id = refIdFromSearch(window.location.search);
+    (id ? getRefInfo(id) : Promise.reject(new ApiError(400, "invalid_ref", "")))
+      .then((info) => {
+        if (live) setState({ status: "ready", id, info });
       })
       .catch((e: Error) => {
-        if (live) setState({ status: "error", message: e.message });
+        if (!live) return;
+        if (e instanceof ApiError && e.code === "invalid_ref") setState({ status: "invalid" });
+        else setState({ status: "error", message: e.message });
       });
     return () => {
       live = false;
@@ -49,39 +41,25 @@ export default function RefPage() {
   }, []);
 
   const ready = state.status === "ready" ? state : null;
-  const circle = useMemo(() => (ready ? circleGeometry(ready.params) : null), [ready]);
-  const pieceColors = useMemo(
-    () => (ready ? assignPieceColors(ready.result.piecePaths) : []),
-    [ready],
-  );
 
-  // The hidden preview is in the DOM after this render; turn it into a PNG.
-  useEffect(() => {
+  const save = async () => {
     if (!ready) return;
-    const svg = previewRef.current?.querySelector("svg");
-    if (!svg) return;
-    let url: string | null = null;
-    let live = true;
-    svgToPng(svg)
-      .then((blob) => {
-        if (!live) return;
-        url = URL.createObjectURL(blob);
-        setPng({ blob, url });
-      })
-      .catch((e: Error) => {
-        if (live) setPngError(e.message);
-      });
-    return () => {
-      live = false;
-      if (url) URL.revokeObjectURL(url);
-    };
-  }, [ready, pieceColors]);
+    setSaving(true);
+    setSaveError(null);
+    try {
+      downloadBlob(await previewBlob(ready.id), `craftedbyk-puzzle-${ready.id}.png`);
+    } catch (e) {
+      setSaveError((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <div className="mx-auto max-w-[760px]">
       <h1>Your puzzle</h1>
 
-      {state.status === "loading" && <p className="muted">Making the picture of your puzzle…</p>}
+      {state.status === "loading" && <p className="muted">Getting the picture of your puzzle…</p>}
 
       {state.status === "invalid" && (
         <div className="alert-error" role="alert">
@@ -99,48 +77,32 @@ export default function RefPage() {
       {ready && (
         <>
           <p className="muted">
-            {ready.result.pieceCount} pieces ·{" "}
-            {ready.params.panelShape === "CIRCLE"
-              ? `Ø${Math.round(ready.result.widthMm)} mm round`
-              : `${Math.round(ready.result.widthMm)} × ${Math.round(ready.result.heightMm)} mm`}
+            {ready.info.pieceCount} pieces ·{" "}
+            {ready.info.panelShape === "CIRCLE"
+              ? `Ø${Math.round(ready.info.widthMm)} mm round`
+              : `${Math.round(ready.info.widthMm)} × ${Math.round(ready.info.heightMm)} mm`}
           </p>
           <p className="muted">
             This is the finished picture. Use it as a guide when you solve the puzzle.
           </p>
 
-          {/* The source of the PNG. Not shown: the PNG below is the picture. */}
-          <div ref={previewRef} hidden>
-            <PuzzlePreview
-              widthMm={ready.result.widthMm}
-              heightMm={ready.result.heightMm}
-              piecePaths={ready.result.piecePaths}
-              framePath={ready.result.framePath}
-              viewBox={circle?.viewBox}
-              clipPathD={circle?.clipPathD}
-              pieceColors={pieceColors}
+          <div className="preview-frame">
+            <PuzzleImage
+              refId={ready.id}
+              width={1200}
+              alt={`Picture of the finished puzzle with ${ready.info.pieceCount} pieces`}
             />
           </div>
 
-          <div className="preview-frame">
-            {png ? (
-              // eslint-disable-next-line @next/next/no-img-element -- a blob: PNG made in the browser
-              <img
-                src={png.url}
-                alt={`Picture of the finished puzzle with ${ready.result.pieceCount} pieces`}
-                className="block h-auto w-full"
-              />
-            ) : (
-              <div className="preview-placeholder">{pngError ?? "Drawing…"}</div>
-            )}
-          </div>
+          {saveError && (
+            <div className="alert-error mt-4" role="alert">
+              {saveError}
+            </div>
+          )}
 
           <div className="row mt-4">
-            <button
-              className="button"
-              disabled={!png}
-              onClick={() => png && downloadBlob(png.blob, `craftedbyk-puzzle-${ready.id}.png`)}
-            >
-              Save image
+            <button className="button" disabled={saving} onClick={save}>
+              {saving ? "Saving…" : "Save image"}
             </button>
             <Link href="/designer" className="button button-secondary">
               Design your own

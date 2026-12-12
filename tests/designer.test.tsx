@@ -21,8 +21,7 @@ beforeEach(() => {
         widthMm: 252,
         heightMm: 252,
         pieceCount: 1,
-        piecePaths: ["M0,0 L10,0 L10,10 Z"],
-        framePath: "M0,0 L252,0 L252,252 Z",
+        refId: "AgF9K1Vuz6s7MMBmlhF7old3VUn1qZpALDBDMidcfG4h6-hKJi_Zi3ZJiGfTPsA",
         priceCentsByMaterial: { BIRCH_PLY: 1000, WALNUT: 1600, ACRYLIC_CLEAR: 1350, ACRYLIC_BLACK: 1350 },
       });
     }
@@ -48,6 +47,20 @@ describe("designer (shopper)", () => {
     expect(requests.some((r) => r.url.includes("/export"))).toBe(false);
     const gen = requests.find((r) => r.url === "/api/puzzle/generate");
     expect(JSON.parse(gen!.body!)).toEqual({ ...DEFAULT_PARAMS, seed: 7 });
+  });
+
+  it("shows only the watermarked PNG from the API, not an SVG of the pieces", async () => {
+    const { default: DesignerPage } = await import("@/app/designer/page");
+    const { container } = render(
+      <CartProvider>
+        <DesignerPage />
+      </CartProvider>,
+    );
+    const img = await screen.findByAltText(/Preview of the puzzle/);
+    expect(img.getAttribute("src")).toBe(
+      "/api/puzzle/preview/AgF9K1Vuz6s7MMBmlhF7old3VUn1qZpALDBDMidcfG4h6-hKJi_Zi3ZJiGfTPsA.png?w=1200",
+    );
+    expect(container.querySelector("svg path")).toBeNull();
   });
 
   it("adds the shown puzzle to the cart, not form edits that were not generated", async () => {

@@ -2,19 +2,17 @@
 
 import { type FormEvent, useEffect, useMemo, useState } from "react";
 import PuzzlePreview from "@/components/PuzzlePreview";
-import { downloadBlob, generatePuzzle, getOpsOrder, opsPuzzleSvg } from "@/lib/api";
+import { downloadBlob, getOpsOrder, getOpsRef, opsGeometry, opsPuzzleSvg } from "@/lib/api";
 import { parseOpsInput } from "@/lib/deeplink";
 import { circleGeometry } from "@/lib/geometry";
 import { assignPieceColors } from "@/lib/palette";
-import { encodeRef } from "@/lib/refcode";
-import { MATERIAL_LABELS, type GenerateResponse, type OpsOrder, type PuzzleParams } from "@/lib/types";
+import { MATERIAL_LABELS, type OpsGeometry, type OpsOrder, type PuzzleParams } from "@/lib/types";
 
 interface Job {
   key: string;
   title: string;
   detail?: string;
   params: PuzzleParams;
-  refId: string;
 }
 
 type Loaded = { kind: "order"; order: OpsOrder; jobs: Job[] } | { kind: "puzzle"; jobs: Job[] };
@@ -39,23 +37,29 @@ export default function OpsPage() {
       setError("Enter an order number, a puzzle link (…/ref?…), a ref ID or a designer link.");
       return;
     }
-    if (parsed.kind === "puzzle") {
-      const refId = encodeRef(parsed.params);
+    if (parsed.kind === "designer") {
       setLoaded({
         kind: "puzzle",
-        jobs: [{ key: refId, title: `Puzzle ${refId}`, params: parsed.params, refId }],
+        jobs: [{ key: "designer", title: "Puzzle from a designer link", params: parsed.params }],
       });
       return;
     }
     setBusy(true);
     try {
+      if (parsed.kind === "ref") {
+        const ref = await getOpsRef(parsed.refId);
+        setLoaded({
+          kind: "puzzle",
+          jobs: [{ key: ref.refId, title: "Puzzle from a ref ID", params: ref.params }],
+        });
+        return;
+      }
       const order = await getOpsOrder(parsed.orderRef);
       const jobs = order.items.map((item, i) => ({
         key: `${i}-${item.refId}`,
         title: item.name,
         detail: `${MATERIAL_LABELS[item.material] ?? item.material} · quantity ${item.quantity}`,
         params: item.params,
-        refId: item.refId,
       }));
       setLoaded({ kind: "order", order, jobs });
     } catch (err) {
@@ -133,14 +137,13 @@ export default function OpsPage() {
 }
 
 function OpsJob({ job }: { job: Job }) {
-  const [preview, setPreview] = useState<GenerateResponse | null>(null);
+  const [preview, setPreview] = useState<OpsGeometry | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [downloading, setDownloading] = useState(false);
-  const refUrl = `/ref?${job.refId}`;
 
   useEffect(() => {
     let live = true;
-    generatePuzzle(job.params)
+    opsGeometry(job.params)
       .then((r) => {
         if (live) setPreview(r);
       })
@@ -159,7 +162,8 @@ function OpsJob({ job }: { job: Job }) {
     setDownloading(true);
     setError(null);
     try {
-      downloadBlob(await opsPuzzleSvg(job.params), `craftedbyk-${job.refId}.svg`);
+      const name = preview ? preview.refId : `seed-${job.params.seed}`;
+      downloadBlob(await opsPuzzleSvg(job.params), `craftedbyk-${name}.svg`);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -195,12 +199,14 @@ function OpsJob({ job }: { job: Job }) {
               : `${Math.round(preview.widthMm)} × ${Math.round(preview.heightMm)} mm`}
           </div>
         )}
-        <div className="muted break-all">
-          QR link:{" "}
-          <a href={refUrl} target="_blank" rel="noreferrer">
-            https://craftedbyk.com{refUrl}
-          </a>
-        </div>
+        {preview && (
+          <div className="muted break-all">
+            QR link:{" "}
+            <a href={preview.refUrl} target="_blank" rel="noreferrer">
+              {preview.refUrl}
+            </a>
+          </div>
+        )}
         {error && (
           <div className="alert-error mt-2" role="alert">
             {error}

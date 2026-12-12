@@ -28,14 +28,47 @@ export interface PuzzleParams {
   panelDiameter: number;
 }
 
+/**
+ * POST /api/puzzle/generate. No piece geometry: the picture is the watermarked PNG
+ * `GET /api/puzzle/preview/{refId}.png`.
+ */
 export interface GenerateResponse {
   seedUsed: number;
   widthMm: number;
   heightMm: number;
   pieceCount: number;
+  /** Ref ID v2 of the shown puzzle. Only the API can read it. */
+  refId: string;
+  priceCentsByMaterial: Record<Material, number>;
+}
+
+/** GET /api/puzzle/ref/{refId}: what the /ref page shows next to the picture. */
+export interface RefInfo {
+  pieceCount: number;
+  widthMm: number;
+  heightMm: number;
+  panelShape: PanelShape;
+}
+
+/** The two widths of the preview PNG. */
+export type PreviewWidth = 480 | 1200;
+
+/** GET /api/ops/ref/{refId}: the parameters of a ref ID (laser operator only). */
+export interface OpsRef {
+  refId: string;
+  refUrl: string;
+  params: PuzzleParams;
+}
+
+/** POST /api/ops/puzzle/geometry: the operator preview (no watermark on /ops). */
+export interface OpsGeometry {
+  refId: string;
+  refUrl: string;
+  widthMm: number;
+  heightMm: number;
+  pieceCount: number;
   piecePaths: string[];
   framePath: string;
-  priceCentsByMaterial: Record<Material, number>;
 }
 
 /** GET /api/ops/orders/{ref}: one line of an order, for the laser operator. */

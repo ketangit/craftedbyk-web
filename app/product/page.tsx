@@ -3,7 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { useCart } from "@/components/CartContext";
-import PuzzlePreview from "@/components/PuzzlePreview";
+import PuzzleImage from "@/components/PuzzleImage";
 import { fetchProduct, generatePuzzle } from "@/lib/api";
 import { formatPrice } from "@/lib/cart";
 import {
@@ -100,11 +100,10 @@ function ProductView() {
         <div className="preview-frame">
           {!preview && <div className="preview-placeholder">Generating preview…</div>}
           {preview && (
-            <PuzzlePreview
-              widthMm={preview.widthMm}
-              heightMm={preview.heightMm}
-              piecePaths={preview.piecePaths}
-              framePath={preview.framePath}
+            <PuzzleImage
+              refId={preview.refId}
+              width={1200}
+              alt={`Preview of ${product.name}, ${preview.pieceCount} pieces`}
             />
           )}
         </div>

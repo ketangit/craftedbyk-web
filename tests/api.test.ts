@@ -4,7 +4,11 @@ import {
   apiFetch,
   createOrder,
   getOpsOrder,
+  getOpsRef,
+  getRefInfo,
+  opsGeometry,
   opsPuzzleSvg,
+  previewUrl,
   generatePuzzle,
   getCart,
   putCartItem,
@@ -140,12 +144,39 @@ describe("apiFetch", () => {
 
 describe("api client", () => {
   it("POSTs generation params as JSON", async () => {
-    const { calls } = mockFetch(json({ seedUsed: 42, piecePaths: [] }));
+    const { calls } = mockFetch(json({ seedUsed: 42, refId: "x" }));
     await generatePuzzle(DEFAULT_PARAMS);
     expect(calls[0].url).toBe("/api/puzzle/generate");
     expect(calls[0].init.method).toBe("POST");
     expect(calls[0].headers.get("Content-Type")).toBe("application/json");
     expect(JSON.parse(calls[0].init.body as string).ncols).toBe(DEFAULT_PARAMS.ncols);
+  });
+
+  it("builds the preview URL and reads ref info with GET", async () => {
+    expect(previewUrl("Ab_-9", 480)).toBe("/api/puzzle/preview/Ab_-9.png?w=480");
+    const { calls } = mockFetch(json({ pieceCount: 5, widthMm: 108, heightMm: 108, panelShape: "SQUARE" }));
+    expect((await getRefInfo("Ab_-9")).pieceCount).toBe(5);
+    expect(calls[0].url).toBe("/api/puzzle/ref/Ab_-9");
+    expect(calls[0].init.method).toBe("GET");
+  });
+
+  it("maps invalid_ref to a message", async () => {
+    mockFetch(json({ error: "invalid_ref" }, 400));
+    const err = await getRefInfo("bad").catch((e: unknown) => e);
+    expect((err as ApiError).code).toBe("invalid_ref");
+    expect((err as ApiError).message).toMatch(/isn't valid/);
+  });
+
+  it("calls the operator ref and geometry endpoints", async () => {
+    const { calls } = mockFetch(
+      json({ refId: "r", refUrl: "https://craftedbyk.com/ref?r", params: DEFAULT_PARAMS }),
+      json({ refId: "r", refUrl: "u", widthMm: 1, heightMm: 1, pieceCount: 1, piecePaths: [], framePath: "" }),
+    );
+    expect((await getOpsRef("r")).params.ncols).toBe(DEFAULT_PARAMS.ncols);
+    expect((await opsGeometry(DEFAULT_PARAMS)).refId).toBe("r");
+    expect(calls[0].url).toBe("/api/ops/ref/r");
+    expect(calls[1].url).toBe("/api/ops/puzzle/geometry");
+    expect(calls[1].init.method).toBe("POST");
   });
 
   it("maps API error codes to messages and keeps the code", async () => {

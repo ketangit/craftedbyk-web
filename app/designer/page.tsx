@@ -1,14 +1,12 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useCart } from "@/components/CartContext";
-import PuzzlePreview from "@/components/PuzzlePreview";
+import PuzzleImage from "@/components/PuzzleImage";
 import { generatePuzzle } from "@/lib/api";
 import { formatPrice } from "@/lib/cart";
 import { paramsFromQuery } from "@/lib/deeplink";
-import { circleGeometry } from "@/lib/geometry";
-import { assignPieceColors } from "@/lib/palette";
 import {
   MATERIAL_LABELS,
   type GenerateResponse,
@@ -107,15 +105,6 @@ function Designer() {
   const isCircle = params.panelShape === "CIRCLE";
   const widthMm = isCircle ? params.panelDiameter : params.ncols * 2 * params.tileRadius + 2 * params.frame;
   const heightMm = isCircle ? params.panelDiameter : params.nrows * 2 * params.tileRadius + 2 * params.frame;
-
-  // Circular panel geometry from the params of the shown result.
-  const circle = useMemo(() => circleGeometry(genParams), [genParams]);
-
-  // Bright per-piece colours, assigned so no two touching pieces match.
-  const pieceColors = useMemo(
-    () => (result ? assignPieceColors(result.piecePaths) : []),
-    [result],
-  );
 
   return (
     <>
@@ -279,14 +268,10 @@ function Designer() {
               </div>
             )}
             {result && (
-              <PuzzlePreview
-                widthMm={result.widthMm}
-                heightMm={result.heightMm}
-                piecePaths={result.piecePaths}
-                framePath={result.framePath}
-                viewBox={circle?.viewBox}
-                clipPathD={circle?.clipPathD}
-                pieceColors={pieceColors}
+              <PuzzleImage
+                refId={result.refId}
+                width={1200}
+                alt={`Preview of the puzzle with ${result.pieceCount} pieces`}
               />
             )}
           </div>

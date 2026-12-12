@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { generatePuzzle } from "@/lib/api";
 import { formatPrice } from "@/lib/cart";
 import { MATERIAL_LABELS, productToParams, type GenerateResponse, type Product } from "@/lib/types";
-import PuzzlePreview from "./PuzzlePreview";
+import PuzzleImage from "./PuzzleImage";
 
 export default function ProductCard({ product }: { product: Product }) {
   const [preview, setPreview] = useState<GenerateResponse | null>(null);
@@ -28,12 +28,7 @@ export default function ProductCard({ product }: { product: Product }) {
     <Link href={`/product?id=${product.id}`} className="card block transition-shadow hover:shadow-lg">
       <div className="preview-frame mb-3">
         {preview ? (
-          <PuzzlePreview
-            widthMm={preview.widthMm}
-            heightMm={preview.heightMm}
-            piecePaths={preview.piecePaths}
-            framePath={preview.framePath}
-          />
+          <PuzzleImage refId={preview.refId} width={480} alt={`Preview of ${product.name}`} />
         ) : (
           <div className="preview-placeholder">Generating…</div>
         )}

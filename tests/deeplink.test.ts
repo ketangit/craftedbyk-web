@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { paramsFromQuery, parseOpsInput, refIdFromSearch } from "@/lib/deeplink";
-import { encodeRef } from "@/lib/refcode";
 import { DEFAULT_PARAMS } from "@/lib/types";
 
-const ID = encodeRef({ ...DEFAULT_PARAMS, seed: 2468, panelShape: "CIRCLE" });
+/** A ref ID v2 made by the API with its public local test key. */
+const ID = "AgF9K1Vuz6s7MMBmlhF7old3VUn1qZpALDBDMidcfG4h6-hKJi_Zi3ZJiGfTPsA";
 
 describe("refIdFromSearch", () => {
   it("reads the QR form and the id= form", () => {
@@ -30,24 +30,21 @@ describe("parseOpsInput", () => {
   });
 
   it.each([ID, `https://craftedbyk.com/ref?${ID}`, `/ref?id=${ID}`, `/ref.html?${ID}`])(
-    "reads the puzzle link %s",
+    "reads the ref ID in %s (the API reads the parameters)",
     (text) => {
-      const parsed = parseOpsInput(text);
-      expect(parsed?.kind).toBe("puzzle");
-      expect(parsed?.kind === "puzzle" && parsed.params.seed).toBe(2468);
+      expect(parseOpsInput(text)).toEqual({ kind: "ref", refId: ID });
     },
   );
 
   it("reads a designer deep link", () => {
     const parsed = parseOpsInput("https://craftedbyk.com/designer?seed=99&ncols=10");
     expect(parsed).toEqual({
-      kind: "puzzle",
-      source: "designer",
+      kind: "designer",
       params: { ...DEFAULT_PARAMS, seed: 99, ncols: 10 },
     });
   });
 
-  it.each(["", "hello", "https://craftedbyk.com/shop", "/ref?broken", "/designer?ncols=3"])(
+  it.each(["", "hello", "https://craftedbyk.com/shop", "/ref?broken", "/designer?ncols=3", "x".repeat(30)])(
     "rejects %s",
     (text) => {
       expect(parseOpsInput(text)).toBeNull();
