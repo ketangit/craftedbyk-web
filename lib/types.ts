@@ -53,6 +53,15 @@ export interface RefInfo {
 /** The two widths of the preview PNG. */
 export type PreviewWidth = 480 | 1200;
 
+/**
+ * GET /api/ops/me: the signed-in laser operator. `expiresAt` is the fixed end of the 1-hour
+ * session (ISO time); it is null only when the API's `local` profile opens /api/ops/*.
+ */
+export interface OpsMe {
+  email: string;
+  expiresAt: string | null;
+}
+
 /** GET /api/ops/ref/{refId}: the parameters of a ref ID (laser operator only). */
 export interface OpsRef {
   refId: string;

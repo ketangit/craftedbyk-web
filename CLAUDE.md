@@ -10,7 +10,7 @@ This repository contains the home page and the storefront for `https://craftedby
 
 | Path | Contents |
 |---|---|
-| `app/` | Pages: `/`, `/shop`, `/product`, `/designer`, `/cart`, `/ref` (public puzzle picture), `/ops` (laser operator, Cloudflare Access) |
+| `app/` | Pages: `/`, `/shop`, `/product`, `/designer`, `/cart`, `/ref` (public puzzle picture), `/ops` (laser operator, Google sign-in in the API) |
 | `components/` | `CartContext`, `Turnstile`, `PuzzleImage` (watermarked PNG from the API), `PuzzlePreview` (SVG, `/ops` only), `ProductCard`, `SiteNav` |
 | `lib/api.ts` | `apiFetch()`: the only function that calls the API |
 | `lib/cart.ts` | Cart helper functions. The cart is on the server. |
@@ -46,7 +46,8 @@ This repository contains the home page and the storefront for `https://craftedby
 - **Previews:** customers see only the watermarked PNG `GET /api/puzzle/preview/{refId}.png?w=480|1200` (`components/PuzzleImage`). `POST /api/puzzle/generate` returns the sizes, the prices and the `refId`, but no piece geometry. The CSP does not change, because the PNG comes from `'self'`.
 - **Designer:** shoppers customize the puzzle and add it to the cart. There is no cut-file download. The cart gets the parameters of the shown result (`genParams` with `seedUsed`), not unsaved form changes.
 - **`/ref?<id>`:** the QR code on the back of a puzzle opens it. Only the API can read the ID (ref ID format v2, encrypted). The page gets the sizes from `GET /api/puzzle/ref/{id}` and shows the watermarked PNG. "Save image" downloads that PNG. No database.
-- **`/ops`:** the laser operator enters an order number (or a ref ID, `/ref` link or designer link) and downloads one LightBurn SVG for each puzzle from `POST /api/ops/puzzle.svg`. The API reads a ref ID (`GET /api/ops/ref/{id}`). The preview (no watermark) and the QR link come from `POST /api/ops/puzzle/geometry`. Cloudflare Access protects `/ops` and `/api/ops/*`. The navigation does not link to it.
+- **`/ops`:** the laser operator enters an order number (or a ref ID, `/ref` link or designer link) and downloads one LightBurn SVG for each puzzle from `POST /api/ops/puzzle.svg`. The API reads a ref ID (`GET /api/ops/ref/{id}`). The preview (no watermark) and the QR link come from `POST /api/ops/puzzle/geometry`. The navigation does not link to it.
+- **Operator sign-in:** the API protects `/api/ops/*` (PLAN.md 15.5). The `/ops` page is public and gets no data without a session. It calls `GET /api/ops/me`. On `401 ops_sign_in` it shows "Sign in with Google", a plain link to `/api/ops/login`. The API redirects to Google, sets the `HttpOnly` cookie `__Host-ck_ops` (1 hour, fixed) and returns to `/ops`, or to `/ops?signin=failed`. The page shows the email, the end time and "Sign out" (`POST /api/ops/logout`). If a request gets `401 ops_sign_in` later, the page shows the sign-in again. The browser never reads the cookie or a Google token. On the workstation, the API's `local` profile opens `/api/ops/*` (email `local`, no end time).
 - **Headers:** `public/_headers` sets the CSP. `scripts/csp-hashes.mjs` writes one CSP for each page (a rule that detaches the `/*` CSP and sets the page's own hashes), so each line stays under the Pages limit of 2,000 characters. The CSP permits `'self'` and `https://challenges.cloudflare.com` (Turnstile). `Permissions-Policy` contains `payment=()`. There are no Stripe hosts.
 - **Brand:** `app/globals.css` maps the variables of `brand/tokens.css` to Tailwind with `@theme inline`.
 

@@ -1,12 +1,28 @@
 "use client";
 
-import { type FormEvent, useEffect, useMemo, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import PuzzlePreview from "@/components/PuzzlePreview";
-import { downloadBlob, getOpsOrder, getOpsRef, opsGeometry, opsPuzzleSvg } from "@/lib/api";
+import {
+  downloadBlob,
+  getOpsMe,
+  getOpsOrder,
+  getOpsRef,
+  isOpsSignIn,
+  opsGeometry,
+  opsLoginUrl,
+  opsLogout,
+  opsPuzzleSvg,
+} from "@/lib/api";
 import { parseOpsInput } from "@/lib/deeplink";
 import { circleGeometry } from "@/lib/geometry";
 import { assignPieceColors } from "@/lib/palette";
-import { MATERIAL_LABELS, type OpsGeometry, type OpsOrder, type PuzzleParams } from "@/lib/types";
+import {
+  MATERIAL_LABELS,
+  type OpsGeometry,
+  type OpsMe,
+  type OpsOrder,
+  type PuzzleParams,
+} from "@/lib/types";
 
 interface Job {
   key: string;
@@ -17,12 +33,105 @@ interface Job {
 
 type Loaded = { kind: "order"; order: OpsOrder; jobs: Job[] } | { kind: "puzzle"; jobs: Job[] };
 
+/** Signed-out reasons that the page shows above the "Sign in with Google" button. */
+type SignedOut = { kind: "signed-out"; reason: "none" | "failed" | "expired" };
+type Auth = { kind: "loading" } | { kind: "error"; message: string } | SignedOut | { kind: "in"; me: OpsMe };
+
+const SIGNED_OUT_TEXT: Record<SignedOut["reason"], string | null> = {
+  none: null,
+  failed:
+    "The sign-in failed. Use your craftedbyk.com operator account, and start the sign-in again from this page.",
+  expired: "Your operator sign-in ended (it lasts 1 hour). Sign in again.",
+};
+
+const timeOf = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
 /**
- * `/ops`: the laser operator's page. Cloudflare Access protects it and `/api/ops/*`. The operator
- * enters an order number (or a puzzle link) and downloads one LightBurn-ready SVG for each puzzle.
- * Not linked from the navigation.
+ * `/ops`: the laser operator's page. The operator signs in with Google (the API sets a 1-hour
+ * session cookie); the API checks each `/api/ops/*` request. The operator enters an order number
+ * (or a puzzle link) and downloads one LightBurn-ready SVG for each puzzle. Not linked from the
+ * navigation. The page itself is public; it has no data until the API accepts the session.
  */
 export default function OpsPage() {
+  const [auth, setAuth] = useState<Auth>({ kind: "loading" });
+
+  useEffect(() => {
+    const failed = new URLSearchParams(window.location.search).get("signin") === "failed";
+    if (failed) window.history.replaceState(null, "", window.location.pathname);
+    let live = true;
+    getOpsMe()
+      .then((me) => {
+        if (!live) return;
+        setAuth(me ? { kind: "in", me } : { kind: "signed-out", reason: failed ? "failed" : "none" });
+      })
+      .catch((err: unknown) => {
+        if (!live) return;
+        setAuth({
+          kind: "error",
+          message: err instanceof TypeError ? "The API did not answer. Reload this page." : (err as Error).message,
+        });
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const expired = useCallback(() => setAuth({ kind: "signed-out", reason: "expired" }), []);
+
+  const signOut = async () => {
+    try {
+      await opsLogout();
+    } finally {
+      setAuth({ kind: "signed-out", reason: "none" });
+    }
+  };
+
+  return (
+    <>
+      <h1>Laser operator</h1>
+      {auth.kind === "loading" && <p className="muted">Checking your sign-in…</p>}
+      {auth.kind === "error" && (
+        <div className="alert-error" role="alert">
+          {auth.message}
+        </div>
+      )}
+      {auth.kind === "signed-out" && <SignIn reason={auth.reason} />}
+      {auth.kind === "in" && (
+        <>
+          <div className="row muted items-center">
+            <span className="flex-1">
+              Signed in as <strong>{auth.me.email}</strong>
+              {auth.me.expiresAt && <> · until {timeOf(auth.me.expiresAt)}</>}
+            </span>
+            <button className="button" type="button" onClick={signOut}>
+              Sign out
+            </button>
+          </div>
+          <OpsWork onExpired={expired} />
+        </>
+      )}
+    </>
+  );
+}
+
+function SignIn({ reason }: { reason: SignedOut["reason"] }) {
+  const text = SIGNED_OUT_TEXT[reason];
+  return (
+    <div className="card">
+      {text && (
+        <div className="alert-error mb-4" role="alert">
+          {text}
+        </div>
+      )}
+      <p className="muted">Only the laser operator can use this page. Sign in with the craftedbyk.com Google account.</p>
+      <a className="button" href={opsLoginUrl()}>
+        Sign in with Google
+      </a>
+    </div>
+  );
+}
+
+function OpsWork({ onExpired }: { onExpired: () => void }) {
   const [input, setInput] = useState("");
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -63,11 +172,11 @@ export default function OpsPage() {
       }));
       setLoaded({ kind: "order", order, jobs });
     } catch (err) {
-      setError(
-        err instanceof TypeError
-          ? "The API did not answer. If your operator sign-in expired, reload this page."
-          : (err as Error).message,
-      );
+      if (isOpsSignIn(err)) {
+        onExpired();
+        return;
+      }
+      setError(err instanceof TypeError ? "The API did not answer. Try again." : (err as Error).message);
     } finally {
       setBusy(false);
     }
@@ -75,7 +184,6 @@ export default function OpsPage() {
 
   return (
     <>
-      <h1>Laser operator</h1>
       <p className="muted">
         Enter an order number to get one LightBurn file for each puzzle. A puzzle link or ref ID
         (from the QR code), or a designer link, also works.
@@ -112,7 +220,7 @@ export default function OpsPage() {
       {loaded && (
         <div className="mt-4 grid gap-4">
           {loaded.jobs.map((job) => (
-            <OpsJob key={job.key} job={job} />
+            <OpsJob key={job.key} job={job} onExpired={onExpired} />
           ))}
         </div>
       )}
@@ -136,7 +244,7 @@ export default function OpsPage() {
   );
 }
 
-function OpsJob({ job }: { job: Job }) {
+function OpsJob({ job, onExpired }: { job: Job; onExpired: () => void }) {
   const [preview, setPreview] = useState<OpsGeometry | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [downloading, setDownloading] = useState(false);
@@ -148,12 +256,14 @@ function OpsJob({ job }: { job: Job }) {
         if (live) setPreview(r);
       })
       .catch((e: Error) => {
-        if (live) setError(e.message);
+        if (!live) return;
+        if (isOpsSignIn(e)) onExpired();
+        else setError(e.message);
       });
     return () => {
       live = false;
     };
-  }, [job.params]);
+  }, [job.params, onExpired]);
 
   const circle = useMemo(() => circleGeometry(job.params), [job.params]);
   const colors = useMemo(() => (preview ? assignPieceColors(preview.piecePaths) : []), [preview]);
@@ -165,7 +275,8 @@ function OpsJob({ job }: { job: Job }) {
       const name = preview ? preview.refId : `seed-${job.params.seed}`;
       downloadBlob(await opsPuzzleSvg(job.params), `craftedbyk-${name}.svg`);
     } catch (e) {
-      setError((e as Error).message);
+      if (isOpsSignIn(e)) onExpired();
+      else setError((e as Error).message);
     } finally {
       setDownloading(false);
     }

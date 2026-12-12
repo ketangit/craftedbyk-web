@@ -26,7 +26,10 @@ const CUSTOMER: CustomerDetails = {
 };
 
 const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
 
 function setCookie(value: string | null) {
   document.cookie =
@@ -40,12 +43,18 @@ type Call = { url: string; init: RequestInit; headers: Headers };
 /** Mocks fetch with a queue of responses (or functions producing them) and records calls. */
 function mockFetch(...responses: Array<Response | (() => Response)>) {
   const calls: Call[] = [];
-  const spy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init = {}) => {
-    calls.push({ url: String(input), init, headers: new Headers(init.headers) });
-    const next = responses.shift();
-    if (!next) throw new Error(`unexpected fetch ${String(input)}`);
-    return typeof next === "function" ? next() : next;
-  });
+  const spy = vi
+    .spyOn(globalThis, "fetch")
+    .mockImplementation(async (input, init = {}) => {
+      calls.push({
+        url: String(input),
+        init,
+        headers: new Headers(init.headers),
+      });
+      const next = responses.shift();
+      if (!next) throw new Error(`unexpected fetch ${String(input)}`);
+      return typeof next === "function" ? next() : next;
+    });
   return { calls, spy };
 }
 
@@ -65,24 +74,27 @@ describe("apiFetch", () => {
     expect(calls[0].headers.has("X-XSRF-TOKEN")).toBe(false);
   });
 
-  it.each(["POST", "PUT", "PATCH", "DELETE"])("sends the CSRF cookie value as a header on %s", async (method) => {
-    const { calls } = mockFetch(json({}));
-    await apiFetch("/api/cart", { method });
-    expect(calls[0].headers.get("X-XSRF-TOKEN")).toBe("token-1");
-    expect(calls[0].init.credentials).toBe("same-origin");
-  });
+  it.each(["POST", "PUT", "PATCH", "DELETE"])(
+    "sends the CSRF cookie value as a header on %s",
+    async (method) => {
+      const { calls } = mockFetch(json({}));
+      await apiFetch("/api/cart", { method });
+      expect(calls[0].headers.get("X-XSRF-TOKEN")).toBe("token-1");
+      expect(calls[0].init.credentials).toBe("same-origin");
+    },
+  );
 
   it("fetches /api/session first when there is no CSRF cookie yet", async () => {
     setCookie(null);
-    const { calls } = mockFetch(
-      () => {
-        setCookie("fresh");
-        return new Response(null, { status: 204 });
-      },
-      json({}),
-    );
+    const { calls } = mockFetch(() => {
+      setCookie("fresh");
+      return new Response(null, { status: 204 });
+    }, json({}));
     await apiFetch("/api/cart/items", { method: "PUT" });
-    expect(calls.map((c) => c.url)).toEqual(["/api/session", "/api/cart/items"]);
+    expect(calls.map((c) => c.url)).toEqual([
+      "/api/session",
+      "/api/cart/items",
+    ]);
     expect(calls[1].headers.get("X-XSRF-TOKEN")).toBe("fresh");
   });
 
@@ -99,7 +111,9 @@ describe("apiFetch", () => {
       }
       return json({});
     });
-    await Promise.all([1, 2, 3].map(() => apiFetch("/api/puzzle/generate", { method: "POST" })));
+    await Promise.all(
+      [1, 2, 3].map(() => apiFetch("/api/puzzle/generate", { method: "POST" })),
+    );
     expect(calls.filter((u) => u === "/api/session")).toHaveLength(1);
     expect(calls.filter((u) => u === "/api/puzzle/generate")).toHaveLength(3);
   });
@@ -118,7 +132,11 @@ describe("apiFetch", () => {
       headers: { "X-Turnstile-Token": "t" },
     });
     expect(res.status).toBe(200);
-    expect(calls.map((c) => c.url)).toEqual(["/api/orders", "/api/session", "/api/orders"]);
+    expect(calls.map((c) => c.url)).toEqual([
+      "/api/orders",
+      "/api/session",
+      "/api/orders",
+    ]);
     expect(calls[2].headers.get("X-XSRF-TOKEN")).toBe("token-2");
     expect(calls[2].headers.get("X-Turnstile-Token")).toBe("t");
   });
@@ -149,12 +167,23 @@ describe("api client", () => {
     expect(calls[0].url).toBe("/api/puzzle/generate");
     expect(calls[0].init.method).toBe("POST");
     expect(calls[0].headers.get("Content-Type")).toBe("application/json");
-    expect(JSON.parse(calls[0].init.body as string).ncols).toBe(DEFAULT_PARAMS.ncols);
+    expect(JSON.parse(calls[0].init.body as string).ncols).toBe(
+      DEFAULT_PARAMS.ncols,
+    );
   });
 
   it("builds the preview URL and reads ref info with GET", async () => {
-    expect(previewUrl("Ab_-9", 480)).toBe("/api/puzzle/preview/Ab_-9.png?w=480");
-    const { calls } = mockFetch(json({ pieceCount: 5, widthMm: 108, heightMm: 108, panelShape: "SQUARE" }));
+    expect(previewUrl("Ab_-9", 480)).toBe(
+      "/api/puzzle/preview/Ab_-9.png?w=480",
+    );
+    const { calls } = mockFetch(
+      json({
+        pieceCount: 5,
+        widthMm: 108,
+        heightMm: 108,
+        panelShape: "SQUARE",
+      }),
+    );
     expect((await getRefInfo("Ab_-9")).pieceCount).toBe(5);
     expect(calls[0].url).toBe("/api/puzzle/ref/Ab_-9");
     expect(calls[0].init.method).toBe("GET");
@@ -169,8 +198,20 @@ describe("api client", () => {
 
   it("calls the operator ref and geometry endpoints", async () => {
     const { calls } = mockFetch(
-      json({ refId: "r", refUrl: "https://craftedbyk.com/ref?r", params: DEFAULT_PARAMS }),
-      json({ refId: "r", refUrl: "u", widthMm: 1, heightMm: 1, pieceCount: 1, piecePaths: [], framePath: "" }),
+      json({
+        refId: "r",
+        refUrl: "https://craftedbyk.com/ref?r",
+        params: DEFAULT_PARAMS,
+      }),
+      json({
+        refId: "r",
+        refUrl: "u",
+        widthMm: 1,
+        heightMm: 1,
+        pieceCount: 1,
+        piecePaths: [],
+        framePath: "",
+      }),
     );
     expect((await getOpsRef("r")).params.ncols).toBe(DEFAULT_PARAMS.ncols);
     expect((await opsGeometry(DEFAULT_PARAMS)).refId).toBe("r");
@@ -190,12 +231,19 @@ describe("api client", () => {
 
   it("surfaces unknown error strings as they are", async () => {
     mockFetch(json({ error: "ncols must be 2..250" }, 400));
-    await expect(generatePuzzle(DEFAULT_PARAMS)).rejects.toThrow("ncols must be 2..250");
+    await expect(generatePuzzle(DEFAULT_PARAMS)).rejects.toThrow(
+      "ncols must be 2..250",
+    );
   });
 
   it("places an order with only the customer details and a Turnstile token", async () => {
     const { calls } = mockFetch(
-      json({ orderRef: "ref-7", status: "PENDING_PAYMENT", totalCents: 9800, itemCount: 1 }),
+      json({
+        orderRef: "ref-7",
+        status: "PENDING_PAYMENT",
+        totalCents: 9800,
+        itemCount: 1,
+      }),
     );
     const confirmation = await createOrder(CUSTOMER, "turnstile-token");
     expect(confirmation.orderRef).toBe("ref-7");
@@ -236,7 +284,10 @@ describe("api client", () => {
     expect(calls[0].url).toBe("/api/cart");
     expect(calls[1].url).toBe("/api/cart/items");
     expect(calls[1].init.method).toBe("PUT");
-    expect(JSON.parse(calls[1].init.body as string)).toEqual({ productId: 3, quantity: 2 });
+    expect(JSON.parse(calls[1].init.body as string)).toEqual({
+      productId: 3,
+      quantity: 2,
+    });
   });
 });
 
@@ -246,5 +297,54 @@ describe("readCookie", () => {
     setCookie("a%2Fb");
     expect(readCookie("__Host-XSRF-TOKEN")).toBe("a/b");
     expect(readCookie("missing")).toBeNull();
+  });
+});
+
+describe("operator sign-in", () => {
+  it("getOpsMe returns the operator, or null on 401 ops_sign_in", async () => {
+    const { getOpsMe } = await import("@/lib/api");
+    const { calls } = mockFetch(
+      json({
+        email: "ketan@craftedbyk.com",
+        expiresAt: "2026-12-12T11:00:00Z",
+      }),
+      json({ error: "ops_sign_in" }, 401),
+    );
+    expect(await getOpsMe()).toEqual({
+      email: "ketan@craftedbyk.com",
+      expiresAt: "2026-12-12T11:00:00Z",
+    });
+    expect(await getOpsMe()).toBeNull();
+    expect(calls[0].url).toBe("/api/ops/me");
+    expect(calls[0].init.credentials).toBe("same-origin");
+  });
+
+  it("getOpsMe throws other errors", async () => {
+    const { getOpsMe } = await import("@/lib/api");
+    mockFetch(json({ error: "rate_limited" }, 429));
+    await expect(getOpsMe()).rejects.toBeInstanceOf(ApiError);
+  });
+
+  it("opsLogout posts with the CSRF header and accepts 204 or 401", async () => {
+    const { opsLogout } = await import("@/lib/api");
+    const { calls } = mockFetch(
+      new Response(null, { status: 204 }),
+      json({ error: "ops_sign_in" }, 401),
+    );
+    await opsLogout();
+    await opsLogout();
+    expect(calls[0].url).toBe("/api/ops/logout");
+    expect(calls[0].init.method).toBe("POST");
+    expect(calls[0].headers.get("X-XSRF-TOKEN")).toBe("token-1");
+  });
+
+  it("isOpsSignIn matches only 401 ops_sign_in; the login URL is same-origin", async () => {
+    const { isOpsSignIn, opsLoginUrl } = await import("@/lib/api");
+    mockFetch(json({ error: "ops_sign_in" }, 401));
+    const err = await getOpsRef("x").catch((e: unknown) => e);
+    expect(isOpsSignIn(err)).toBe(true);
+    expect((err as Error).message).toMatch(/Sign in again/);
+    expect(isOpsSignIn(new ApiError(403, "forbidden", "x"))).toBe(false);
+    expect(opsLoginUrl()).toBe("/api/ops/login");
   });
 });

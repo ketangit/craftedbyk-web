@@ -4,6 +4,7 @@ import type {
   CustomerDetails,
   GenerateResponse,
   OpsGeometry,
+  OpsMe,
   OpsOrder,
   OpsRef,
   OrderConfirmation,
@@ -50,6 +51,7 @@ const MESSAGES: Record<string, string> = {
   order_not_found: "No order has that number. Orders are kept in memory until Milestone 2: use the puzzle link instead.",
   seed_required: "This puzzle has no fixed seed.",
   forbidden: "You are not signed in as an operator.",
+  ops_sign_in: "Your operator sign-in ended. Sign in again.",
   invalid_ref: "This puzzle link isn't valid.",
   ref_not_found: "This ref ID isn't valid.",
 };
@@ -173,7 +175,34 @@ export async function getRefInfo(refId: string): Promise<RefInfo> {
   return json(await apiFetch(`/api/puzzle/ref/${encodeURIComponent(refId)}`));
 }
 
-// Laser operator (/ops). Cloudflare Access protects these paths; the API checks the Access JWT.
+// Laser operator (/ops). The API's Google sign-in protects these paths (cookie __Host-ck_ops).
+
+/** True if the API refused an operator request because there is no valid operator session. */
+export function isOpsSignIn(err: unknown): boolean {
+  return err instanceof ApiError && err.status === 401 && err.code === "ops_sign_in";
+}
+
+/** The sign-in starts with a full-page navigation: the API redirects to Google and back to /ops. */
+export function opsLoginUrl(): string {
+  return `${API_BASE}/api/ops/login`;
+}
+
+/** The signed-in operator, or null if there is no valid operator session. */
+export async function getOpsMe(): Promise<OpsMe | null> {
+  try {
+    return await json<OpsMe>(await apiFetch("/api/ops/me"));
+  } catch (err) {
+    if (isOpsSignIn(err)) return null;
+    throw err;
+  }
+}
+
+/** Deletes the operator session cookie. */
+export async function opsLogout(): Promise<void> {
+  const res = await apiFetch("/api/ops/logout", { method: "POST" });
+  if (res.status === 401) return; // already signed out
+  await ensureOk(res);
+}
 
 export async function getOpsRef(refId: string): Promise<OpsRef> {
   return json(await apiFetch(`/api/ops/ref/${encodeURIComponent(refId)}`));
