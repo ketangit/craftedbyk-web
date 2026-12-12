@@ -14,7 +14,6 @@ This repository contains the home page and the storefront for `https://craftedby
 | `components/` | `CartContext`, `Turnstile`, `PuzzleImage` (watermarked PNG from the API), `PuzzlePreview` (SVG, `/ops` only), `ProductCard`, `SiteNav` |
 | `lib/api.ts` | `apiFetch()`: the only function that calls the API |
 | `lib/cart.ts` | Cart helper functions. The cart is on the server. |
-| `lib/palette.ts` | Piece colors for the `/ops` preview |
 | `lib/deeplink.ts` | Designer deep links, `/ref` IDs and the operator input parser |
 | `lib/geometry.ts` | Circle-panel geometry for the `/ops` preview |
 | `brand/`, `public/brand/` | Brand copies from `design-spec` (refer to `brand/README.md`) |
@@ -54,7 +53,7 @@ This repository contains the home page and the storefront for `https://craftedby
 ## Rules that you must keep
 
 - Do not add `'unsafe-inline'` to `script-src`.
-- `lib/palette.ts` and `CircleFractalJigsaw.assignPieceColors` in `craftedbyk-api` must use the same palette and the same color rule. Then the `/ops` preview matches the exported file.
+- The website has no palette. The `/ops` preview gets the piece colors and the frame color from `POST /api/ops/puzzle/geometry` (`pieceColors`, `frameColor`). The palette is only in `craftedbyk-api` (`CircleFractalJigsaw`, paint list `docs/COLORS.md`). Do not add a copy here.
 - Do not draw customer previews in the browser, and do not decode or make ref IDs in the browser. Customer pages show only the PNG from the API. Only `/ops` gets piece geometry.
 - There is no 3D preview. Do not add three.js or a WebGL viewer.
 - Do not change the files in `brand/` here. Change them in `design-spec`, then copy them again and update the source commit in `brand/README.md`.

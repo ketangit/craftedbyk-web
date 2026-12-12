@@ -15,7 +15,6 @@ import {
 } from "@/lib/api";
 import { parseOpsInput } from "@/lib/deeplink";
 import { circleGeometry } from "@/lib/geometry";
-import { assignPieceColors } from "@/lib/palette";
 import {
   MATERIAL_LABELS,
   type OpsGeometry,
@@ -269,7 +268,6 @@ function OpsJob({ job, onExpired }: { job: Job; onExpired: () => void }) {
   }, [job.params, onExpired]);
 
   const circle = useMemo(() => circleGeometry(job.params), [job.params]);
-  const colors = useMemo(() => (preview ? assignPieceColors(preview.piecePaths) : []), [preview]);
 
   const download = async () => {
     setDownloading(true);
@@ -296,7 +294,8 @@ function OpsJob({ job, onExpired }: { job: Job; onExpired: () => void }) {
             framePath={preview.framePath}
             viewBox={circle?.viewBox}
             clipPathD={circle?.clipPathD}
-            pieceColors={colors}
+            pieceColors={preview.pieceColors}
+            frameColor={preview.frameColor}
           />
         ) : (
           <div className="muted">{error ? "No preview" : "…"}</div>
