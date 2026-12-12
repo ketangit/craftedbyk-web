@@ -77,7 +77,11 @@ export interface OpsGeometry {
   heightMm: number;
   pieceCount: number;
   piecePaths: string[];
+  /** One hex colour per piece, in the order of `piecePaths`. The palette is only in the API. */
+  pieceColors: string[];
   framePath: string;
+  /** The frame colour (Bark Brown). */
+  frameColor: string;
 }
 
 /** GET /api/ops/orders/{ref}: one line of an order, for the laser operator. */

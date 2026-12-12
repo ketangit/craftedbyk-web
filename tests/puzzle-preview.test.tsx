@@ -27,6 +27,33 @@ describe("PuzzlePreview", () => {
     expect(container.querySelector("svg")?.getAttribute("viewBox")).toBe("0 0 108 252");
   });
 
+  it("fills the pieces and the frame with the colors from the API", () => {
+    const { container } = render(
+      <PuzzlePreview
+        widthMm={108}
+        heightMm={108}
+        piecePaths={piecePaths}
+        pieceColors={["#F7831A", "#2EB24A"]}
+        framePath="M4,0 H 104 V 104 H 4 Z"
+        frameColor="#4A3526"
+      />,
+    );
+    const paths = [...container.querySelectorAll("path")];
+    expect(paths[0].getAttribute("fill")).toBe("#4A3526");
+    expect(paths.slice(1).map((p) => p.getAttribute("fill"))).toEqual(["#F7831A", "#2EB24A"]);
+    expect(paths[1].getAttribute("stroke")).toBe("#4A3526");
+  });
+
+  it("shows plain outlines without colors", () => {
+    const { container } = render(
+      <PuzzlePreview widthMm={108} heightMm={108} piecePaths={piecePaths} framePath="M0,0 Z" />,
+    );
+    for (const p of container.querySelectorAll("path")) {
+      expect(p.getAttribute("fill")).toBe("none");
+      expect(p.getAttribute("stroke")).toBe("currentColor");
+    }
+  });
+
   it("is labelled for screen readers", () => {
     render(
       <PuzzlePreview widthMm={10} heightMm={10} piecePaths={piecePaths} framePath="M0,0 Z" />,

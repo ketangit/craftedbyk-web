@@ -1,16 +1,19 @@
 "use client";
 
 import React from "react";
-import { BARK_BROWN, pieceColor } from "@/lib/palette";
 
 interface Props {
   widthMm: number;
   heightMm: number;
   piecePaths: string[];
   framePath: string;
-  colored?: boolean;
-  /** Per-piece colours (adjacency-aware). Falls back to the index palette. */
+  /**
+   * The colour of each piece, from the API (`POST /api/ops/puzzle/geometry`). The palette is only
+   * in the API. Without colours the preview shows plain outlines.
+   */
   pieceColors?: string[];
+  /** The frame colour from the API (Bark Brown). Without it the frame is an outline. */
+  frameColor?: string;
   /** Override the default `0 0 width height` viewBox (used for centred discs). */
   viewBox?: string;
   /**
@@ -27,20 +30,20 @@ export default function PuzzlePreview({
   heightMm,
   piecePaths,
   framePath,
-  colored = true,
   pieceColors,
+  frameColor,
   viewBox,
   clipPathD,
 }: Props) {
   const strokeW = Math.max(widthMm, heightMm) / 400;
+  const edge = frameColor ?? "currentColor";
   const clipId = React.useId();
   const pieces = piecePaths.map((d, i) => (
     <path
       key={i}
       d={d}
-      fill={colored ? pieceColors?.[i] ?? pieceColor(i) : "none"}
-      fillOpacity={colored ? 1 : 0}
-      stroke={BARK_BROWN}
+      fill={pieceColors?.[i] ?? "none"}
+      stroke={edge}
       strokeWidth={strokeW}
     />
   ));
@@ -58,11 +61,11 @@ export default function PuzzlePreview({
           </clipPath>
         </defs>
       )}
-      {/* Frame / backing: the outer edge is always Bark Brown. */}
-      <path d={framePath} fill={BARK_BROWN} stroke={BARK_BROWN} strokeWidth={strokeW * 2} />
+      {/* Frame / backing in the frame colour from the API. */}
+      <path d={framePath} fill={frameColor ?? "none"} stroke={edge} strokeWidth={strokeW * 2} />
       {clipPathD ? <g clipPath={`url(#${clipId})`}>{pieces}</g> : pieces}
       {/* Inner frame edge (circular panel only). */}
-      {clipPathD && <path d={clipPathD} fill="none" stroke={BARK_BROWN} strokeWidth={strokeW * 2} />}
+      {clipPathD && <path d={clipPathD} fill="none" stroke={edge} strokeWidth={strokeW * 2} />}
     </svg>
   );
 }
