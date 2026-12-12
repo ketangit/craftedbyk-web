@@ -1,4 +1,3 @@
-import { decodeRef } from "./refcode";
 import { DEFAULT_PARAMS, type PuzzleParams } from "./types";
 
 const NUMERIC_KEYS = [
@@ -46,13 +45,17 @@ export function refIdFromSearch(search: string): string {
 
 export type OpsInput =
   | { kind: "order"; orderRef: string }
-  | { kind: "puzzle"; params: PuzzleParams; source: "ref" | "designer" };
+  | { kind: "ref"; refId: string }
+  | { kind: "designer"; params: PuzzleParams };
 
 const ORDER_REF = /^[A-Za-z0-9_-]{22}$/;
+/** Ref ID v2 shape (the API checks the rest; the browser cannot read it). */
+const REF_ID = /^[A-Za-z0-9_-]{40,200}$/;
 
 /**
  * Reads what the laser operator types or scans: an order number, a ref ID, a `/ref?…` link, or a
- * `/designer?…` deep link (absolute or relative). Null if it is none of these.
+ * `/designer?…` deep link (absolute or relative). Null if it is none of these. The API reads a
+ * ref ID (`GET /api/ops/ref/{id}`).
  */
 export function parseOpsInput(raw: string): OpsInput | null {
   const text = raw.trim();
@@ -67,18 +70,17 @@ export function parseOpsInput(raw: string): OpsInput | null {
     }
     const path = url.pathname.replace(/\/+$/, "").replace(/\.html$/, "");
     if (path === "/ref") {
-      const params = decodeRef(refIdFromSearch(url.search));
-      return params ? { kind: "puzzle", params, source: "ref" } : null;
+      const refId = refIdFromSearch(url.search);
+      return REF_ID.test(refId) ? { kind: "ref", refId } : null;
     }
     if (path === "/designer" && url.searchParams.has("seed")) {
-      return { kind: "puzzle", params: paramsFromQuery(url.search), source: "designer" };
+      return { kind: "designer", params: paramsFromQuery(url.search) };
     }
     return null;
   }
 
-  // A bare ID. A ref ID has a version byte and a checksum, so try it first.
-  const params = decodeRef(text);
-  if (params) return { kind: "puzzle", params, source: "ref" };
+  // A bare ID: an order number has 22 characters, a ref ID 40 or more.
   if (ORDER_REF.test(text)) return { kind: "order", orderRef: text };
+  if (REF_ID.test(text)) return { kind: "ref", refId: text };
   return null;
 }

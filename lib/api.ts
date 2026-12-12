@@ -3,10 +3,14 @@ import type {
   CartView,
   CustomerDetails,
   GenerateResponse,
+  OpsGeometry,
   OpsOrder,
+  OpsRef,
   OrderConfirmation,
+  PreviewWidth,
   Product,
   PuzzleParams,
+  RefInfo,
 } from "./types";
 
 /**
@@ -46,6 +50,8 @@ const MESSAGES: Record<string, string> = {
   order_not_found: "No order has that number. Orders are kept in memory until Milestone 2: use the puzzle link instead.",
   seed_required: "This puzzle has no fixed seed.",
   forbidden: "You are not signed in as an operator.",
+  invalid_ref: "This puzzle link isn't valid.",
+  ref_not_found: "This ref ID isn't valid.",
 };
 
 export function readCookie(name: string): string | null {
@@ -152,7 +158,31 @@ export async function generatePuzzle(params: PuzzleParams): Promise<GenerateResp
   return json(await apiFetch("/api/puzzle/generate", { method: "POST", ...jsonBody(params) }));
 }
 
+/** URL of the watermarked preview PNG. The API and the gateway cache it for a year. */
+export function previewUrl(refId: string, width: PreviewWidth): string {
+  return `${API_BASE}/api/puzzle/preview/${encodeURIComponent(refId)}.png?w=${width}`;
+}
+
+/** The watermarked PNG as a file, for "Save image". */
+export async function previewBlob(refId: string): Promise<Blob> {
+  const res = await apiFetch(`/api/puzzle/preview/${encodeURIComponent(refId)}.png?w=1200`);
+  return (await ensureOk(res)).blob();
+}
+
+export async function getRefInfo(refId: string): Promise<RefInfo> {
+  return json(await apiFetch(`/api/puzzle/ref/${encodeURIComponent(refId)}`));
+}
+
 // Laser operator (/ops). Cloudflare Access protects these paths; the API checks the Access JWT.
+
+export async function getOpsRef(refId: string): Promise<OpsRef> {
+  return json(await apiFetch(`/api/ops/ref/${encodeURIComponent(refId)}`));
+}
+
+/** Piece and frame paths, and the ref ID, for the operator preview. */
+export async function opsGeometry(params: PuzzleParams): Promise<OpsGeometry> {
+  return json(await apiFetch("/api/ops/puzzle/geometry", { method: "POST", ...jsonBody(params) }));
+}
 
 export async function getOpsOrder(ref: string): Promise<OpsOrder> {
   return json(await apiFetch(`/api/ops/orders/${encodeURIComponent(ref)}`));
