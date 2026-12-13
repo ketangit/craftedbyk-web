@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { useCart } from "@/components/CartContext";
+import PuzzleImage from "@/components/PuzzleImage";
 import Turnstile, { type TurnstileHandle } from "@/components/Turnstile";
 import { createOrder } from "@/lib/api";
 import { MAX_QUANTITY, formatPrice } from "@/lib/cart";
@@ -109,6 +110,11 @@ export default function CartPage() {
               className="flex flex-wrap items-center gap-3.5 border-b border-line py-3"
               key={item.key}
             >
+              {item.refId && (
+                <div className="preview-frame w-[72px] shrink-0">
+                  <PuzzleImage refId={item.refId} width={480} alt={`Preview of ${item.name}`} />
+                </div>
+              )}
               <div className="min-w-[180px] flex-1">
                 <strong className="font-semibold">{item.name}</strong>
                 <div className="muted">
@@ -116,23 +122,32 @@ export default function CartPage() {
                   {item.pieceCount ? ` · ${item.pieceCount} pieces` : ""}
                   {item.unitsPerItem > 1 ? ` · set of ${item.unitsPerItem}` : ""}
                 </div>
+                {item.kind === "product" && (
+                  <div className="muted">Generated just for you: a one-of-a-kind puzzle.</div>
+                )}
               </div>
-              <input
-                className="input w-[70px] px-1.5 py-1.5"
-                type="number"
-                min={0}
-                max={MAX_QUANTITY}
-                defaultValue={item.quantity}
-                key={`${item.key}-${item.quantity}`}
-                aria-label={`Quantity for ${item.name}`}
-                onBlur={(e) => {
-                  const q = Number(e.target.value);
-                  if (q !== item.quantity) run(setQuantity(item.key, q));
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") e.currentTarget.blur();
-                }}
-              />
+              {item.kind === "product" ? (
+                <span className="w-[70px] text-center" aria-label={`Quantity for ${item.name}`}>
+                  1
+                </span>
+              ) : (
+                <input
+                  className="input w-[70px] px-1.5 py-1.5"
+                  type="number"
+                  min={0}
+                  max={MAX_QUANTITY}
+                  defaultValue={item.quantity}
+                  key={`${item.key}-${item.quantity}`}
+                  aria-label={`Quantity for ${item.name}`}
+                  onBlur={(e) => {
+                    const q = Number(e.target.value);
+                    if (q !== item.quantity) run(setQuantity(item.key, q));
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") e.currentTarget.blur();
+                  }}
+                />
+              )}
               <div className="price">{formatPrice(item.unitPriceCents * item.quantity)}</div>
               <button
                 type="button"

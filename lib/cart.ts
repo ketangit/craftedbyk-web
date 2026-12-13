@@ -18,11 +18,12 @@ export function sameChoice(a: PuzzleChoice, b: PuzzleChoice): boolean {
   );
 }
 
-/** The cart line that `request` would update, if the cart already has it. */
+/**
+ * The cart line that `request` would update, if the cart already has it. A catalog product never
+ * updates a line: each unit is a new line with its own seed.
+ */
 export function findLine(cart: CartView, request: CartItemRequest): CartLine | undefined {
-  if ("productId" in request) {
-    return cart.items.find((l) => l.kind === "product" && l.productId === request.productId);
-  }
+  if ("productId" in request) return undefined;
   return cart.items.find(
     (l) =>
       l.kind === "custom" &&
@@ -33,10 +34,12 @@ export function findLine(cart: CartView, request: CartItemRequest): CartLine | u
 }
 
 /**
- * PUT sets a line's quantity, so "add to cart" sends the existing quantity plus the new one,
- * capped at MAX_QUANTITY.
+ * For a custom puzzle, PUT sets a line's quantity, so "add to cart" sends the existing quantity
+ * plus the new one, capped at MAX_QUANTITY. For a catalog product, PUT adds units, so the request
+ * goes unchanged.
  */
 export function withAddedQuantity(cart: CartView, request: CartItemRequest): CartItemRequest {
+  if ("productId" in request) return request;
   const existing = findLine(cart, request)?.quantity ?? 0;
   return { ...request, quantity: Math.min(existing + request.quantity, MAX_QUANTITY) };
 }

@@ -8,6 +8,7 @@ import type { CartLine, CartView } from "@/lib/types";
 function fakeServer() {
   const lines = new Map<string, CartLine>();
   const requests: string[] = [];
+  let seed = 0;
   const view = (): CartView => {
     const items = [...lines.values()];
     return {
@@ -22,20 +23,24 @@ function fakeServer() {
     requests.push(`${method} ${url}`);
     if (url === "/api/session") return new Response(null, { status: 204 });
     if (method === "PUT" && url === "/api/cart/items") {
+      // Like the API: each catalog unit is a new line with its own seed.
       const body = JSON.parse(init.body as string) as { productId: number; quantity: number };
-      const key = `p${body.productId}`;
-      lines.set(key, {
-        key,
-        kind: "product",
-        productId: body.productId,
-        name: `Product ${body.productId}`,
-        material: "BIRCH_PLY_COLORED",
-        quantity: body.quantity,
-        unitPriceCents: 1000,
-        customPuzzle: null,
-        pieceCount: 10,
-        unitsPerItem: 1,
-      });
+      for (let i = 0; i < body.quantity; i++) {
+        const key = `p${body.productId}-${++seed}`;
+        lines.set(key, {
+          key,
+          kind: "product",
+          productId: body.productId,
+          name: `Product ${body.productId}`,
+          material: "BIRCH_PLY_COLORED",
+          quantity: 1,
+          unitPriceCents: 1000,
+          customPuzzle: { shape: "SQUARE", size: "LARGE", difficulty: "HARD", seed },
+          pieceCount: 10,
+          unitsPerItem: 1,
+          refId: `REF${seed}`,
+        });
+      }
     }
     const m = url.match(/^\/api\/cart\/items\/(.+)$/);
     if (m && method === "PATCH") {
@@ -80,7 +85,7 @@ describe("CartProvider", () => {
     expect(setItem).not.toHaveBeenCalled();
   });
 
-  it("adds by sending the summed quantity, one request at a time", async () => {
+  it("adds each product unit as its own line, one request at a time", async () => {
     const { requests } = fakeServer();
     render(
       <CartProvider>
@@ -95,7 +100,10 @@ describe("CartProvider", () => {
       ]);
     });
     expect(screen.getByTestId("count").textContent).toBe("2");
-    expect(requests.filter((r) => r.startsWith("PUT"))).toHaveLength(2);
+    const puts = requests.filter((r) => r.startsWith("PUT"));
+    expect(puts).toHaveLength(2);
+    expect(api.cart.items).toHaveLength(2);
+    expect(new Set(api.cart.items.map((l) => l.customPuzzle?.seed)).size).toBe(2);
   });
 
   it("removes a line when its quantity is set to 0", async () => {
@@ -107,10 +115,10 @@ describe("CartProvider", () => {
     );
     await waitFor(() => expect(api.loaded).toBe(true));
     await act(async () => {
-      await api.add({ productId: 4, quantity: 3 });
-      await api.setQuantity("p4", 0);
+      await api.add({ productId: 4, quantity: 1 });
+      await api.setQuantity("p4-1", 0);
     });
-    expect(requests).toContain("DELETE /api/cart/items/p4");
+    expect(requests).toContain("DELETE /api/cart/items/p4-1");
     expect(screen.getByTestId("count").textContent).toBe("0");
   });
 });

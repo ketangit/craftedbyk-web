@@ -62,8 +62,14 @@ function ProductView() {
             </tr>
             <tr>
               <td>Pieces</td>
-              <td>{product.pieceCount}</td>
+              <td>About {product.pieceCount}</td>
             </tr>
+            {product.unitsPerItem > 1 && (
+              <tr>
+                <td>Set</td>
+                <td>{product.unitsPerItem}, with the same pattern</td>
+              </tr>
+            )}
           </tbody>
         </table>
         <div className="row mt-4.5">
@@ -74,7 +80,9 @@ function ProductView() {
         </div>
         {addError && <div className="alert-error mt-3">{addError}</div>}
         <p className="muted mt-3.5">
-          This is the exact puzzle you will receive, drawn from its generator seed.
+          Each puzzle is generated just for you. The picture shows an example; yours gets its own
+          random seed when you add it to the cart, so no two are the same. The cart shows your
+          puzzle.
         </p>
       </div>
 

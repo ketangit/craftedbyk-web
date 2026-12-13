@@ -14,7 +14,10 @@ export default function ProductCard({ product }: { product: Product }) {
       </div>
       <strong className="font-semibold">{product.name}</strong>
       <div className="muted">{MATERIAL_LABELS[product.material]}</div>
-      <div className="muted">{product.pieceCount} pieces</div>
+      <div className="muted">
+        {product.pieceCount} pieces
+        {product.unitsPerItem > 1 ? ` · set of ${product.unitsPerItem}` : ""}
+      </div>
       <div className="price mt-1.5">{formatPrice(product.priceCents)}</div>
     </Link>
   );
