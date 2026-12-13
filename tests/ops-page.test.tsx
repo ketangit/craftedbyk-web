@@ -105,7 +105,7 @@ describe("/ops page", () => {
 
   it("opens a preset designer link through the public generate and the ops ref", async () => {
     window.history.replaceState(null, "", "/ops");
-    const REF = "ZL2MUJSBRV2EG7RNWHZ64ES3L4";
+    const REF = "YWXJPD4CMJ3LDBKNAICP347RRE";
     const spy = mockApi((url) => {
       if (url === "/api/ops/me") return Response.json({ email: "ketan@craftedbyk.com", expiresAt: null });
       if (url === "/api/puzzle/generate") return Response.json({ refId: REF, seedUsed: 8 });

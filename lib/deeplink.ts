@@ -87,10 +87,16 @@ export function paramsFromQuery(search: string): PuzzleParams {
 }
 
 /**
- * The ref ID from the query of a `/ref` URL: `?<id>` (the form that `/r/<id>` redirects to) or
- * `?id=<id>`. `search` may start with `?`. A ref ID is upper case, so a lower-case copy is changed
- * to upper case.
+ * The ref ID of a `/ref` URL. The QR link `/r/<id>` redirects to `/ref#<id>`: Cloudflare Pages
+ * fills a placeholder in the path or the fragment, but not in the query. A link with `?<id>` or
+ * `?id=<id>` also works. A ref ID is upper case, so a lower-case copy is changed to upper case.
  */
+export function refIdFromLocation(search: string, hash: string): string {
+  const fragment = (hash.startsWith("#") ? hash.slice(1) : hash).trim();
+  return fragment ? fragment.toUpperCase() : refIdFromSearch(search);
+}
+
+/** The ref ID from the query of a `/ref` URL: `?<id>` or `?id=<id>`. `search` may start with `?`. */
 export function refIdFromSearch(search: string): string {
   const q = search.startsWith("?") ? search.slice(1) : search;
   if (q.startsWith("id=")) return (new URLSearchParams(q).get("id") ?? "").toUpperCase();
@@ -126,7 +132,7 @@ export function parseOpsInput(raw: string): OpsInput | null {
     }
     const path = url.pathname.replace(/\/+$/, "").replace(/\.html$/, "");
     if (path === "/ref") {
-      const refId = refIdFromSearch(url.search);
+      const refId = refIdFromLocation(url.search, url.hash);
       return REF_ID.test(refId) ? { kind: "ref", refId } : null;
     }
     const qr = /^\/r\/([^/]+)$/i.exec(path);

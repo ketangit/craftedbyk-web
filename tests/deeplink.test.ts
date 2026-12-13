@@ -5,12 +5,23 @@ import {
   normalizeChoice,
   paramsFromQuery,
   parseOpsInput,
+  refIdFromLocation,
   refIdFromSearch,
 } from "@/lib/deeplink";
 import { DEFAULT_CHOICE, DEFAULT_PARAMS } from "@/lib/types";
 
 /** A ref ID made by the API with its public local test key (Square Small, Easy, seed 7). */
-const ID = "ZL2MUJSBRV2EG7RNWHZ64ES3L4";
+const ID = "YWXJPD4CMJ3LDBKNAICP347RRE";
+
+describe("refIdFromLocation", () => {
+  it("reads the fragment that /r/<id> redirects to, else the query", () => {
+    expect(refIdFromLocation("", `#${ID}`)).toBe(ID);
+    expect(refIdFromLocation("", `#${ID.toLowerCase()}`)).toBe(ID);
+    expect(refIdFromLocation(`?id=${ID}`, "")).toBe(ID);
+    expect(refIdFromLocation("?id=OTHER", `#${ID}`)).toBe(ID);
+    expect(refIdFromLocation("", "")).toBe("");
+  });
+});
 
 describe("refIdFromSearch", () => {
   it("reads the QR form and the id= form", () => {
@@ -90,6 +101,7 @@ describe("parseOpsInput", () => {
     `https://craftedbyk.com/ref?${ID}`,
     `/ref?id=${ID}`,
     `/ref.html?${ID}`,
+    `https://craftedbyk.com/ref#${ID}`,
   ])(
     "reads the ref ID in %s (the API reads the parameters)",
     (text) => {
