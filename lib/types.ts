@@ -35,8 +35,8 @@ export const SHAPES: ReadonlyArray<{ shape: PresetShape; label: string }> = [
 /** The sizes of each shape. The coaster has one size and no size value. */
 export const SIZES: Record<PresetShape, ReadonlyArray<{ size: PresetSize | null; label: string }>> = {
   SQUARE: [
-    { size: "SMALL", label: "Small · 138 × 138 mm" },
-    { size: "MEDIUM", label: "Medium · 160 × 160 mm" },
+    { size: "SMALL", label: "Small · 142 × 142 mm" },
+    { size: "MEDIUM", label: "Medium · 168 × 168 mm" },
     { size: "LARGE", label: "Large · 240 × 240 mm" },
   ],
   RECTANGLE: [
