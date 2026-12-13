@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import PuzzleImage from "@/components/PuzzleImage";
 import { ApiError, downloadBlob, getRefInfo, previewBlob } from "@/lib/api";
-import { refIdFromSearch } from "@/lib/deeplink";
+import { refIdFromLocation } from "@/lib/deeplink";
 import type { RefInfo } from "@/lib/types";
 
 type State =
@@ -25,7 +25,7 @@ export default function RefPage() {
 
   useEffect(() => {
     let live = true;
-    const id = refIdFromSearch(window.location.search);
+    const id = refIdFromLocation(window.location.search, window.location.hash);
     (id ? getRefInfo(id) : Promise.reject(new ApiError(400, "invalid_ref", "")))
       .then((info) => {
         if (live) setState({ status: "ready", id, info });

@@ -28,6 +28,18 @@ describe("/ref page", () => {
     expect(container.querySelector("svg")).toBeNull();
   });
 
+  it("reads the ID from the fragment that the QR link /r/<id> redirects to", async () => {
+    window.history.replaceState(null, "", `/ref#${ID.toLowerCase()}`);
+    mockApi((url) =>
+      url === `/api/puzzle/ref/${ID}`
+        ? Response.json({ pieceCount: 59, widthMm: 240, heightMm: 240, panelShape: "SQUARE" })
+        : new Response(null, { status: 404 }),
+    );
+    const { default: RefPage } = await import("@/app/ref/page");
+    render(<RefPage />);
+    expect(await screen.findByText(/59 pieces/)).toBeTruthy();
+  });
+
   it("says the link is not valid when the API refuses the ID", async () => {
     window.history.replaceState(null, "", "/ref?broken");
     mockApi(() => Response.json({ error: "invalid_ref" }, { status: 400 }));
