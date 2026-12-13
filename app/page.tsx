@@ -45,15 +45,14 @@ export default function HomePage() {
         <div className="card">
           <h3>Why fractal puzzles?</h3>
           <p className="muted">
-            No corners, no edge-sorting, no straight lines. Pieces snake across the board and every
-            single puzzle is unique. Turn on non-deterministic mode and even we couldn&apos;t cut
-            the same one twice.
+            No straight lines and no edge-sorting. Pieces snake across the board in winding fractal
+            shapes. Every puzzle we sell is generated just for you, so no two are the same.
           </p>
           <table className="spec-table">
             <tbody>
-              <tr><td>Materials</td><td>Birch ply, walnut, acrylic</td></tr>
-              <tr><td>Piece style</td><td>Circular, octagonal or square tiles</td></tr>
-              <tr><td>Cut files</td><td>Laser (non-overlap) &amp; CNC (contoured)</td></tr>
+              <tr><td>Material</td><td>3 mm birch plywood, colored or natural pieces</td></tr>
+              <tr><td>Shapes</td><td>Squares, rectangles and round coasters</td></tr>
+              <tr><td>Difficulty</td><td>Easy, Hard or Expert</td></tr>
             </tbody>
           </table>
         </div>
