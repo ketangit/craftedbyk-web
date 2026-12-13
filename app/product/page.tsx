@@ -4,14 +4,9 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { useCart } from "@/components/CartContext";
 import PuzzleImage from "@/components/PuzzleImage";
-import { fetchProduct, generatePuzzle } from "@/lib/api";
+import { fetchProduct } from "@/lib/api";
 import { formatPrice } from "@/lib/cart";
-import {
-  MATERIAL_LABELS,
-  productToParams,
-  type GenerateResponse,
-  type Product,
-} from "@/lib/types";
+import { MATERIAL_LABELS, type Product } from "@/lib/types";
 
 function ProductView() {
   const search = useSearchParams();
@@ -19,7 +14,6 @@ function ProductView() {
   const cart = useCart();
 
   const [product, setProduct] = useState<Product | null>(null);
-  const [preview, setPreview] = useState<GenerateResponse | null>(null);
   const [added, setAdded] = useState(false);
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -28,11 +22,7 @@ function ProductView() {
   useEffect(() => {
     if (!id) return;
     fetchProduct(id)
-      .then((p) => {
-        setProduct(p);
-        return generatePuzzle(productToParams(p));
-      })
-      .then(setPreview)
+      .then(setProduct)
       .catch((e) => setError(e.message));
   }, [id]);
 
@@ -64,29 +54,21 @@ function ProductView() {
               <td>Material</td>
               <td>{MATERIAL_LABELS[product.material]}</td>
             </tr>
-            {preview && (
-              <>
-                <tr>
-                  <td>Size</td>
-                  <td>
-                    {Math.round(preview.widthMm)} × {Math.round(preview.heightMm)} mm
-                  </td>
-                </tr>
-                <tr>
-                  <td>Pieces</td>
-                  <td>{preview.pieceCount}</td>
-                </tr>
-              </>
-            )}
             <tr>
-              <td>Tile style</td>
-              <td>{product.shape.toLowerCase()}</td>
+              <td>Size</td>
+              <td>
+                {Math.round(product.widthMm)} × {Math.round(product.heightMm)} mm
+              </td>
+            </tr>
+            <tr>
+              <td>Pieces</td>
+              <td>{product.pieceCount}</td>
             </tr>
           </tbody>
         </table>
         <div className="row mt-4.5">
           <span className="price">{formatPrice(product.priceCents)}</span>
-          <button className="button" onClick={addToCart} disabled={!preview || adding}>
+          <button className="button" onClick={addToCart} disabled={adding}>
             {added ? "Added ✓" : adding ? "Adding…" : "Add to cart"}
           </button>
         </div>
@@ -98,14 +80,11 @@ function ProductView() {
 
       <div>
         <div className="preview-frame">
-          {!preview && <div className="preview-placeholder">Generating preview…</div>}
-          {preview && (
-            <PuzzleImage
-              refId={preview.refId}
-              width={1200}
-              alt={`Preview of ${product.name}, ${preview.pieceCount} pieces`}
-            />
-          )}
+          <PuzzleImage
+            refId={product.refId}
+            width={1200}
+            alt={`Preview of ${product.name}, ${product.pieceCount} pieces`}
+          />
         </div>
       </div>
     </div>

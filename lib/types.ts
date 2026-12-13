@@ -3,15 +3,79 @@ export type TileShape = "CIRCULAR" | "OCTAGONAL" | "SQUARE";
 /** Overall outline of the finished puzzle. */
 export type PanelShape = "SQUARE" | "CIRCLE";
 
-export type Material = "BIRCH_PLY" | "WALNUT" | "ACRYLIC_CLEAR" | "ACRYLIC_BLACK";
+/** 3 mm birch plywood, with natural (unpainted) or colored (painted) pieces. */
+export type Material = "BIRCH_PLY_COLORED" | "BIRCH_PLY";
+
+export const MATERIALS: readonly Material[] = ["BIRCH_PLY_COLORED", "BIRCH_PLY"];
 
 export const MATERIAL_LABELS: Record<Material, string> = {
-  BIRCH_PLY: "Birch plywood 3mm",
-  WALNUT: "Walnut hardwood 4mm",
-  ACRYLIC_CLEAR: "Clear acrylic 3mm",
-  ACRYLIC_BLACK: "Black acrylic 3mm",
+  BIRCH_PLY_COLORED: "3 mm birch plywood, colored pieces",
+  BIRCH_PLY: "3 mm birch plywood, natural pieces",
 };
 
+/** Short names for the material choice in the designer. */
+export const MATERIAL_SHORT: Record<Material, string> = {
+  BIRCH_PLY_COLORED: "Colored",
+  BIRCH_PLY: "Natural",
+};
+
+// Presets (PLAN.md section 8.19). The API owns the table: the grids, tile ranges and prices. The
+// website has only the names and the sizes to show.
+
+export type PresetShape = "SQUARE" | "RECTANGLE" | "COASTER";
+export type PresetSize = "SMALL" | "MEDIUM" | "LARGE";
+export type Difficulty = "EASY" | "HARD" | "EXPERT";
+
+export const SHAPES: ReadonlyArray<{ shape: PresetShape; label: string }> = [
+  { shape: "SQUARE", label: "Square" },
+  { shape: "RECTANGLE", label: "Rectangle" },
+  { shape: "COASTER", label: "Coaster" },
+];
+
+/** The sizes of each shape. The coaster has one size and no size value. */
+export const SIZES: Record<PresetShape, ReadonlyArray<{ size: PresetSize | null; label: string }>> = {
+  SQUARE: [
+    { size: "SMALL", label: "Small · 142 × 142 mm" },
+    { size: "MEDIUM", label: "Medium · 168 × 168 mm" },
+    { size: "LARGE", label: "Large · 242 × 242 mm" },
+  ],
+  RECTANGLE: [
+    { size: "MEDIUM", label: "Medium · 142 × 238 mm" },
+    { size: "LARGE", label: "Large · 290 × 242 mm" },
+  ],
+  COASTER: [{ size: null, label: "Ø120 mm · set of 2" }],
+};
+
+export const DIFFICULTIES: ReadonlyArray<{ difficulty: Difficulty; label: string; hint: string }> = [
+  { difficulty: "EASY", label: "Easy", hint: "Large pieces" },
+  { difficulty: "HARD", label: "Hard", hint: "Medium pieces" },
+  { difficulty: "EXPERT", label: "Expert", hint: "Small pieces" },
+];
+
+/** The coaster has only Expert. */
+export function difficultiesFor(shape: PresetShape): Difficulty[] {
+  return shape === "COASTER" ? ["EXPERT"] : ["EASY", "HARD", "EXPERT"];
+}
+
+/** A custom puzzle as the customer picks it. The API makes the generator input from it. */
+export interface PuzzleChoice {
+  shape: PresetShape;
+  size: PresetSize | null;
+  difficulty: Difficulty;
+  seed: number;
+}
+
+export const DEFAULT_CHOICE: PuzzleChoice = {
+  shape: "SQUARE",
+  size: "LARGE",
+  difficulty: "HARD",
+  seed: 4242,
+};
+
+/** Seeds that the Shuffle button draws: 0 to 99,999,999 (the same range as the API). */
+export const MAX_SEED = 99_999_999;
+
+/** Raw generator parameters. Only the laser-operator endpoints (/api/ops/*) accept them. */
 export interface PuzzleParams {
   seed: number;
   nonDeterministic: boolean;
@@ -29,14 +93,19 @@ export interface PuzzleParams {
 }
 
 /**
- * POST /api/puzzle/generate. No piece geometry: the picture is the watermarked PNG
- * `GET /api/puzzle/preview/{refId}.png`.
+ * POST /api/puzzle/generate (body: a `PuzzleChoice`). No piece geometry: the picture is the
+ * watermarked PNG `GET /api/puzzle/preview/{refId}.png`. The prices are fixed for each preset,
+ * difficulty and material; they are for the whole item (`unitsPerItem` 2 is the coaster set).
  */
 export interface GenerateResponse {
+  shape: PresetShape;
+  size: PresetSize | null;
+  difficulty: Difficulty;
   seedUsed: number;
   widthMm: number;
   heightMm: number;
   pieceCount: number;
+  unitsPerItem: number;
   /** Ref ID v2 of the shown puzzle. Only the API can read it. */
   refId: string;
   priceCentsByMaterial: Record<Material, number>;
@@ -89,6 +158,8 @@ export interface OpsLine {
   name: string;
   material: Material;
   quantity: number;
+  /** 2 for the coaster set: cut the file two times for each item. */
+  unitsPerItem: number;
   params: PuzzleParams;
   refId: string;
   refUrl: string;
@@ -103,6 +174,7 @@ export interface OpsOrder {
   items: OpsLine[];
 }
 
+/** GET /api/products: a catalog product with its preview ref ID. No generator parameters. */
 export interface Product {
   id: number;
   slug: string;
@@ -110,21 +182,16 @@ export interface Product {
   description: string;
   material: Material;
   priceCents: number;
-  seed: number;
-  ncols: number;
-  nrows: number;
-  tileRadius: number;
-  frame: number;
-  frameCorner: number;
-  minPieceSize: number;
-  maxPieceSize: number;
-  shape: TileShape;
+  widthMm: number;
+  heightMm: number;
+  pieceCount: number;
+  refId: string;
 }
 
 /** PUT /api/cart/items: a catalog product, or a custom puzzle with its material. No prices. */
 export type CartItemRequest =
   | { productId: number; quantity: number }
-  | { customSpec: PuzzleParams; material: Material; quantity: number };
+  | { customPuzzle: PuzzleChoice; material: Material; quantity: number };
 
 /** One line of the server cart (GET /api/cart). Prices are computed by the API on read. */
 export interface CartLine {
@@ -135,8 +202,11 @@ export interface CartLine {
   material: Material;
   quantity: number;
   unitPriceCents: number;
-  customSpec: PuzzleParams | null;
+  /** The preset choice of a custom line (no generator parameters). */
+  customPuzzle: (PuzzleChoice & { nonDeterministic?: boolean }) | null;
   pieceCount: number | null;
+  /** 2 for the coaster set. */
+  unitsPerItem: number;
 }
 
 export interface CartView {
@@ -167,6 +237,7 @@ export interface OrderConfirmation {
 /** Default coaster diameter (mm) when a circular panel is selected. */
 export const DEFAULT_PANEL_DIAMETER = 110;
 
+/** Defaults for old raw-parameter designer links, which only the /ops page still reads. */
 export const DEFAULT_PARAMS: PuzzleParams = {
   seed: 4242,
   nonDeterministic: false,
@@ -181,21 +252,3 @@ export const DEFAULT_PARAMS: PuzzleParams = {
   panelShape: "SQUARE",
   panelDiameter: DEFAULT_PANEL_DIAMETER,
 };
-
-export function productToParams(p: Product): PuzzleParams {
-  return {
-    seed: p.seed,
-    nonDeterministic: false,
-    ncols: p.ncols,
-    nrows: p.nrows,
-    tileRadius: p.tileRadius,
-    frame: p.frame,
-    frameCorner: p.frameCorner,
-    minPieceSize: p.minPieceSize,
-    maxPieceSize: p.maxPieceSize,
-    shape: p.shape,
-    // Catalogue products are square trays; circular panels are designer-only.
-    panelShape: "SQUARE",
-    panelDiameter: DEFAULT_PANEL_DIAMETER,
-  };
-}

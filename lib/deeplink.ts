@@ -1,4 +1,57 @@
-import { DEFAULT_PARAMS, type PuzzleParams } from "./types";
+import {
+  DEFAULT_CHOICE,
+  DEFAULT_PARAMS,
+  MAX_SEED,
+  SIZES,
+  difficultiesFor,
+  type Difficulty,
+  type PresetShape,
+  type PresetSize,
+  type PuzzleChoice,
+  type PuzzleParams,
+} from "./types";
+
+const PRESET_SHAPES: readonly PresetShape[] = ["SQUARE", "RECTANGLE", "COASTER"];
+const DIFFICULTY_VALUES: readonly Difficulty[] = ["EASY", "HARD", "EXPERT"];
+
+/** Keys of the old raw-parameter designer links. */
+const RAW_KEYS = ["ncols", "nrows", "tileRadius", "pieceWidth", "frame", "frameCorner", "minPieceSize", "maxPieceSize", "panelShape", "panelDiameter"];
+
+/**
+ * Makes a valid choice: a size that the shape has (else its first size), a difficulty that the
+ * shape has (else the nearest one) and a whole seed from 0 to MAX_SEED.
+ */
+export function normalizeChoice(c: PuzzleChoice): PuzzleChoice {
+  const sizes = SIZES[c.shape].map((s) => s.size);
+  const size = sizes.includes(c.size) ? c.size : sizes[sizes.length - 1];
+  const levels = difficultiesFor(c.shape);
+  const difficulty = levels.includes(c.difficulty) ? c.difficulty : levels[levels.length - 1];
+  const seed = Number.isFinite(c.seed) ? Math.min(Math.max(Math.trunc(c.seed), 0), MAX_SEED) : DEFAULT_CHOICE.seed;
+  return { shape: c.shape, size, difficulty, seed };
+}
+
+/**
+ * Reads a designer deep link: `/designer?shape=square&size=large&difficulty=hard&seed=4242`.
+ * Values are not case sensitive. A missing or unknown value takes the default.
+ */
+export function choiceFromQuery(search: string): PuzzleChoice {
+  const q = new URLSearchParams(search);
+  const upper = (key: string) => q.get(key)?.toUpperCase() ?? "";
+  const shape = PRESET_SHAPES.find((s) => s === upper("shape")) ?? DEFAULT_CHOICE.shape;
+  const size = (upper("size") || null) as PresetSize | null;
+  const difficulty = DIFFICULTY_VALUES.find((d) => d === upper("difficulty")) ?? DEFAULT_CHOICE.difficulty;
+  const seed = q.has("seed") ? Number(q.get("seed")) : DEFAULT_CHOICE.seed;
+  return normalizeChoice({ shape, size: size ?? DEFAULT_CHOICE.size, difficulty, seed });
+}
+
+/** The deep link of a choice, for example `/designer?shape=coaster&difficulty=expert&seed=7`. */
+export function designerLink(c: PuzzleChoice): string {
+  const q = new URLSearchParams({ shape: c.shape.toLowerCase() });
+  if (c.size) q.set("size", c.size.toLowerCase());
+  q.set("difficulty", c.difficulty.toLowerCase());
+  q.set("seed", String(c.seed));
+  return `/designer?${q.toString()}`;
+}
 
 const NUMERIC_KEYS = [
   "seed",
@@ -13,8 +66,8 @@ const NUMERIC_KEYS = [
 ] as const;
 
 /**
- * Builds designer params from a query string (`/designer?seed=2468&ncols=19&pieceWidth=12&…`).
- * Unknown or invalid values keep the defaults.
+ * Builds raw params from an old designer link (`/designer?seed=2468&ncols=19&pieceWidth=12&…`).
+ * Only the /ops page reads these links now. Unknown or invalid values keep the defaults.
  */
 export function paramsFromQuery(search: string): PuzzleParams {
   const q = new URLSearchParams(search);
@@ -46,7 +99,8 @@ export function refIdFromSearch(search: string): string {
 export type OpsInput =
   | { kind: "order"; orderRef: string }
   | { kind: "ref"; refId: string }
-  | { kind: "designer"; params: PuzzleParams };
+  | { kind: "designer"; params: PuzzleParams }
+  | { kind: "preset"; choice: PuzzleChoice };
 
 const ORDER_REF = /^[A-Za-z0-9_-]{22}$/;
 /** Ref ID v2 shape (the API checks the rest; the browser cannot read it). */
@@ -74,7 +128,11 @@ export function parseOpsInput(raw: string): OpsInput | null {
       return REF_ID.test(refId) ? { kind: "ref", refId } : null;
     }
     if (path === "/designer" && url.searchParams.has("seed")) {
-      return { kind: "designer", params: paramsFromQuery(url.search) };
+      // An old link has raw generator parameters; a new link has a preset.
+      if (RAW_KEYS.some((k) => url.searchParams.has(k))) {
+        return { kind: "designer", params: paramsFromQuery(url.search) };
+      }
+      return { kind: "preset", choice: choiceFromQuery(url.search) };
     }
     return null;
   }

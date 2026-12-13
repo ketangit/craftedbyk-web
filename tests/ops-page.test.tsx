@@ -102,4 +102,64 @@ describe("/ops page", () => {
       ),
     ).toBe(true);
   });
+
+  it("opens a preset designer link through the public generate and the ops ref", async () => {
+    window.history.replaceState(null, "", "/ops");
+    const REF = "AgF9K1Vuz6s7MMBmlhF7old3VUn1qZpALDBDMidcfG4h6-hKJi_Zi3ZJiGfTPsA";
+    const spy = mockApi((url) => {
+      if (url === "/api/ops/me") return Response.json({ email: "ketan@craftedbyk.com", expiresAt: null });
+      if (url === "/api/puzzle/generate") return Response.json({ refId: REF, seedUsed: 8 });
+      if (url === `/api/ops/ref/${REF}`) {
+        return Response.json({ refId: REF, refUrl: `https://craftedbyk.com/ref?${REF}`, params: {} });
+      }
+      return new Response(null, { status: 404 });
+    });
+    await renderPage();
+    fireEvent.change(await screen.findByLabelText("Order number or puzzle link"), {
+      target: { value: "https://craftedbyk.com/designer?shape=coaster&seed=8" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Open" }));
+    expect(await screen.findByText("Puzzle from a designer link")).toBeTruthy();
+    const generate = spy.mock.calls.find(([u]) => String(u) === "/api/puzzle/generate");
+    expect(JSON.parse(String(generate?.[1]?.body))).toEqual({
+      shape: "COASTER",
+      size: null,
+      difficulty: "EXPERT",
+      seed: 8,
+    });
+  });
+
+  it("tells the operator to cut a coaster set two times", async () => {
+    window.history.replaceState(null, "", "/ops");
+    mockApi((url) => {
+      if (url === "/api/ops/me") return Response.json({ email: "ketan@craftedbyk.com", expiresAt: null });
+      if (url === "/api/ops/orders/AAAAAAAAAAAAAAAAAAAAAA") {
+        return Response.json({
+          orderRef: "AAAAAAAAAAAAAAAAAAAAAA",
+          status: "PENDING_PAYMENT",
+          createdAt: "2026-12-12T10:00:00Z",
+          customerName: "Ada",
+          items: [
+            {
+              name: "Coaster set of 2, 120mm round, Expert, 19 pieces",
+              material: "BIRCH_PLY",
+              quantity: 3,
+              unitsPerItem: 2,
+              params: {},
+              refId: "r",
+              refUrl: "u",
+            },
+          ],
+        });
+      }
+      return new Response(null, { status: 404 });
+    });
+    await renderPage();
+    fireEvent.change(await screen.findByLabelText("Order number or puzzle link"), {
+      target: { value: "AAAAAAAAAAAAAAAAAAAAAA" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Open" }));
+    expect(await screen.findByText(/set of 2: cut the file 6 times/)).toBeTruthy();
+    expect(screen.getByText(/natural pieces/)).toBeTruthy();
+  });
 });

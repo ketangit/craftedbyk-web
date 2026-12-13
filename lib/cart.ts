@@ -1,4 +1,4 @@
-import type { CartItemRequest, CartLine, CartView, PuzzleParams } from "./types";
+import type { CartItemRequest, CartLine, CartView, PuzzleChoice } from "./types";
 
 /**
  * Pure cart helpers (unit-tested). The cart itself lives on the server (GET/PUT/PATCH/DELETE
@@ -8,23 +8,14 @@ import type { CartItemRequest, CartLine, CartView, PuzzleParams } from "./types"
 /** The API's per-line quantity cap (CartItemRequest @Max(50)). */
 export const MAX_QUANTITY = 50;
 
-/** The spec fields that make two custom puzzles the same puzzle. */
-const SPEC_FIELDS = [
-  "seed",
-  "ncols",
-  "nrows",
-  "tileRadius",
-  "frame",
-  "frameCorner",
-  "minPieceSize",
-  "maxPieceSize",
-  "shape",
-  "panelShape",
-  "panelDiameter",
-] as const satisfies ReadonlyArray<keyof PuzzleParams>;
-
-export function sameSpec(a: PuzzleParams, b: PuzzleParams): boolean {
-  return SPEC_FIELDS.every((f) => a[f] === b[f]);
+/** Two custom puzzles are the same puzzle when the preset, the difficulty and the seed are equal. */
+export function sameChoice(a: PuzzleChoice, b: PuzzleChoice): boolean {
+  return (
+    a.shape === b.shape &&
+    (a.size ?? null) === (b.size ?? null) &&
+    a.difficulty === b.difficulty &&
+    a.seed === b.seed
+  );
 }
 
 /** The cart line that `request` would update, if the cart already has it. */
@@ -36,8 +27,8 @@ export function findLine(cart: CartView, request: CartItemRequest): CartLine | u
     (l) =>
       l.kind === "custom" &&
       l.material === request.material &&
-      l.customSpec !== null &&
-      sameSpec(l.customSpec, request.customSpec),
+      l.customPuzzle !== null &&
+      sameChoice(l.customPuzzle, request.customPuzzle),
   );
 }
 

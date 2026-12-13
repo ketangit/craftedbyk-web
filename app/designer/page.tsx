@@ -1,18 +1,27 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useCart } from "@/components/CartContext";
 import PuzzleImage from "@/components/PuzzleImage";
 import { generatePuzzle } from "@/lib/api";
 import { formatPrice } from "@/lib/cart";
-import { paramsFromQuery } from "@/lib/deeplink";
+import { choiceFromQuery, normalizeChoice } from "@/lib/deeplink";
 import {
-  MATERIAL_LABELS,
+  DIFFICULTIES,
+  MATERIALS,
+  MATERIAL_SHORT,
+  MAX_SEED,
+  SHAPES,
+  SIZES,
+  difficultiesFor,
   type GenerateResponse,
   type Material,
-  type PuzzleParams,
+  type PuzzleChoice,
 } from "@/lib/types";
+
+/** Wait after a change before the API call, so fast changes (typing a seed) make one call. */
+const DEBOUNCE_MS = 250;
 
 export default function DesignerPage() {
   return (
@@ -22,77 +31,82 @@ export default function DesignerPage() {
   );
 }
 
+/** A random seed from 0 to MAX_SEED. */
+function randomSeed(): number {
+  return crypto.getRandomValues(new Uint32Array(1))[0] % (MAX_SEED + 1);
+}
+
 function Designer() {
-  // Deep link (the operator and shared links; the QR code on a puzzle opens /ref instead):
-  // /designer?seed=2468&ncols=19&nrows=19&pieceWidth=12&frame=9&...
-  // useSearchParams makes this part client-rendered in the static export, so the initial state
-  // can come straight from the URL.
+  // Deep link: /designer?shape=square&size=large&difficulty=hard&seed=4242. useSearchParams makes
+  // this part client-rendered in the static export, so the first state comes from the URL.
   const search = useSearchParams();
-  const [initial] = useState(() => paramsFromQuery(search.toString()));
-  const [params, setParams] = useState<PuzzleParams>(initial);
-  const [genParams, setGenParams] = useState<PuzzleParams>(initial);
+  const [choice, setChoice] = useState<PuzzleChoice>(() => choiceFromQuery(search.toString()));
+  const [seedText, setSeedText] = useState(() => String(choice.seed));
   const [result, setResult] = useState<GenerateResponse | null>(null);
-  const [busy, setBusy] = useState(true); // the deep-link generation starts on mount
+  const [busy, setBusy] = useState(true); // the first generation starts on mount
   const [error, setError] = useState<string | null>(null);
-  const [material, setMaterial] = useState<Material>("BIRCH_PLY");
+  const [material, setMaterial] = useState<Material>("BIRCH_PLY_COLORED");
   const [added, setAdded] = useState(false);
   const [adding, setAdding] = useState(false);
   const cart = useCart();
   const generationRef = useRef(0);
+  const firstRef = useRef(true);
 
-  const set = <K extends keyof PuzzleParams>(key: K, value: PuzzleParams[K]) =>
-    setParams((p) => ({ ...p, [key]: value }));
-
-  const generate = useCallback(async (p: PuzzleParams) => {
-    const ticket = ++generationRef.current;
-    setBusy(true);
-    setError(null);
-    try {
-      const res = await generatePuzzle(p);
-      if (ticket === generationRef.current) {
-        setResult(res);
-        setGenParams(p);
-      }
-    } catch (e) {
-      if (ticket === generationRef.current) setError((e as Error).message);
-    } finally {
-      if (ticket === generationRef.current) setBusy(false);
-    }
-  }, []);
-
-  // First generation, for the deep-linked (or default) params. State is only set in the
-  // callbacks, and a newer "Generate" click (a higher ticket) wins.
+  // Generate after each change. A newer request (a higher ticket) wins.
   useEffect(() => {
     const ticket = ++generationRef.current;
-    generatePuzzle(initial)
-      .then((res) => {
-        if (ticket !== generationRef.current) return;
-        setResult(res);
-        setGenParams(initial);
-      })
-      .catch((e: Error) => {
-        if (ticket === generationRef.current) setError(e.message);
-      })
-      .finally(() => {
-        if (ticket === generationRef.current) setBusy(false);
-      });
-  }, [initial]);
+    const delay = firstRef.current ? 0 : DEBOUNCE_MS;
+    firstRef.current = false;
+    const timer = setTimeout(() => {
+      setBusy(true);
+      setError(null);
+      generatePuzzle(choice)
+        .then((res) => {
+          if (ticket === generationRef.current) setResult(res);
+        })
+        .catch((e: Error) => {
+          if (ticket === generationRef.current) setError(e.message);
+        })
+        .finally(() => {
+          if (ticket === generationRef.current) setBusy(false);
+        });
+    }, delay);
+    return () => clearTimeout(timer);
+  }, [choice]);
+
+  const update = (patch: Partial<PuzzleChoice>) => {
+    setChoice((c) => normalizeChoice({ ...c, ...patch }));
+  };
+
+  const setSeed = (seed: number) => {
+    setSeedText(String(seed));
+    update({ seed });
+  };
+
+  const onSeedText = (text: string) => {
+    setSeedText(text);
+    if (/^\d{1,8}$/.test(text)) update({ seed: Number(text) });
+  };
 
   /**
-   * Pinned params that reproduce exactly the puzzle in the preview: the params of the shown result
-   * (not the form, which can have changes that are not generated yet), with the resolved seed.
+   * The API names the line and prices it. The cart gets the choice of the shown result (with its
+   * seed), not a change that is not generated yet.
    */
-  const pinnedParams = (): PuzzleParams | null =>
-    result ? { ...genParams, seed: result.seedUsed, nonDeterministic: false } : null;
-
-  /** The API names the line and prices it; the client sends only the pinned spec and material. */
   const addToCart = async () => {
-    const pinned = pinnedParams();
-    if (!pinned) return;
+    if (!result) return;
     setAdding(true);
     setError(null);
     try {
-      await cart.add({ customSpec: pinned, material, quantity: 1 });
+      await cart.add({
+        customPuzzle: {
+          shape: result.shape,
+          size: result.size,
+          difficulty: result.difficulty,
+          seed: result.seedUsed,
+        },
+        material,
+        quantity: 1,
+      });
       setAdded(true);
       setTimeout(() => setAdded(false), 1800);
     } catch (e) {
@@ -102,158 +116,104 @@ function Designer() {
     }
   };
 
-  const isCircle = params.panelShape === "CIRCLE";
-  const widthMm = isCircle ? params.panelDiameter : params.ncols * 2 * params.tileRadius + 2 * params.frame;
-  const heightMm = isCircle ? params.panelDiameter : params.nrows * 2 * params.tileRadius + 2 * params.frame;
+  const levels = difficultiesFor(choice.shape);
+  const isCoaster = choice.shape === "COASTER";
+  const price = result ? result.priceCentsByMaterial[material] : null;
+  const size = result
+    ? isCoaster
+      ? `Ø${Math.round(result.widthMm)} mm`
+      : `${Math.round(result.widthMm)} × ${Math.round(result.heightMm)} mm`
+    : null;
 
   return (
     <>
       <h1>Puzzle designer</h1>
-      <p className="muted">
-        The full puzzle generator, with live pricing, a preview and ordering.
-      </p>
+      <p className="muted">Pick a shape, a size and a difficulty. Shuffle until you like the pattern.</p>
       <div className="designer-layout">
         <div className="card controls">
-          <label>
-            Seed
-            <input
-              type="number"
-              value={params.seed}
-              disabled={params.nonDeterministic}
-              onChange={(e) => set("seed", Number(e.target.value) || 0)}
-            />
-            <input
-              type="range"
-              min={0}
-              max={9999}
-              value={Math.min(params.seed, 9999)}
-              disabled={params.nonDeterministic}
-              onChange={(e) => set("seed", Number(e.target.value))}
-              aria-label="Seed slider"
-            />
-          </label>
-
-          <label className="checkbox">
-            <input
-              type="checkbox"
-              checked={params.nonDeterministic}
-              onChange={(e) => set("nonDeterministic", e.target.checked)}
-            />
-            Non-deterministic randomness
-          </label>
-          {params.nonDeterministic && (
-            <p className="muted m-0">
-              A fresh seed is drawn from OS entropy on every generation, so each result is unique.
-              The drawn seed is shown afterwards so your exact puzzle can still be exported and
-              ordered.
-            </p>
-          )}
+          <fieldset className="field">
+            <legend>Shape</legend>
+            <div className="row">
+              {SHAPES.map(({ shape, label }) => (
+                <button
+                  key={shape}
+                  type="button"
+                  className={shape === choice.shape ? "button" : "button button-secondary"}
+                  aria-pressed={shape === choice.shape}
+                  onClick={() => update({ shape })}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </fieldset>
 
           <label>
-            Panel shape
+            Size
             <select
-              value={params.panelShape}
-              onChange={(e) => set("panelShape", e.target.value as PuzzleParams["panelShape"])}
+              className="input"
+              value={choice.size ?? ""}
+              disabled={isCoaster}
+              onChange={(e) => update({ size: e.target.value as PuzzleChoice["size"] })}
             >
-              <option value="SQUARE">Square tray</option>
-              <option value="CIRCLE">Round coaster</option>
+              {SIZES[choice.shape].map(({ size: s, label }) => (
+                <option key={s ?? "one"} value={s ?? ""}>
+                  {label}
+                </option>
+              ))}
             </select>
           </label>
 
-          {isCircle && (
-            <label>
-              Coaster diameter (mm)
-              <input
-                type="number"
-                step={1}
-                min={10}
-                max={2000}
-                value={params.panelDiameter}
-                onChange={(e) => set("panelDiameter", Number(e.target.value) || 110)}
-              />
-            </label>
-          )}
+          <fieldset className="field">
+            <legend>Difficulty</legend>
+            {isCoaster ? (
+              <p className="muted m-0">Expert · small pieces. Coasters come as a set of 2 with the same pattern.</p>
+            ) : (
+              <div className="row">
+                {DIFFICULTIES.filter((d) => levels.includes(d.difficulty)).map(({ difficulty, label, hint }) => (
+                  <button
+                    key={difficulty}
+                    type="button"
+                    title={hint}
+                    className={difficulty === choice.difficulty ? "button" : "button button-secondary"}
+                    aria-pressed={difficulty === choice.difficulty}
+                    onClick={() => update({ difficulty })}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </fieldset>
 
-          <label>
-            Tile shape
-            <select
-              value={params.shape}
-              onChange={(e) => set("shape", e.target.value as PuzzleParams["shape"])}
-            >
-              <option value="CIRCULAR">Circular</option>
-              <option value="OCTAGONAL">Octagonal</option>
-              <option value="SQUARE">Square</option>
-            </select>
-          </label>
-
-          <label>
-            Columns: {params.ncols}
-            <input type="range" min={2} max={250} value={params.ncols}
-              onChange={(e) => set("ncols", Number(e.target.value))} />
-          </label>
-          <label>
-            Rows: {params.nrows}
-            <input type="range" min={2} max={250} value={params.nrows}
-              onChange={(e) => set("nrows", Number(e.target.value))} />
-          </label>
-          <label>
-            Piece width (mm)
-            {/* One puzzle tile/bump is 2 × tileRadius wide; the UI edits the
-                width in mm and stores the radius internally. */}
-            <input type="number" step={1} min={2} value={params.tileRadius * 2}
-              onChange={(e) => set("tileRadius", (Number(e.target.value) || 2) / 2)} />
-          </label>
-          <label>
-            Frame size (mm)
-            <input type="number" step={0.5} min={0} value={params.frame}
-              onChange={(e) => set("frame", Number(e.target.value) || 0)} />
-          </label>
-          <label>
-            Frame corner radius (mm)
-            <input
-              type="number"
-              step={0.5}
-              min={0}
-              value={params.frameCorner}
-              disabled={isCircle}
-              onChange={(e) => set("frameCorner", Number(e.target.value) || 0)}
-            />
-          </label>
-          <label>
-            Min piece size (tiles)
-            <input type="number" min={2} value={params.minPieceSize}
-              onChange={(e) => set("minPieceSize", Number(e.target.value) || 2)} />
-          </label>
-          <label>
-            Max piece size (tiles)
-            <input type="number" min={2} value={params.maxPieceSize}
-              onChange={(e) => set("maxPieceSize", Number(e.target.value) || 2)} />
-          </label>
-
-          <p className="muted m-0">
-            {isCircle
-              ? `Finished size: Ø${Math.round(widthMm)} mm round`
-              : `Finished size: ${Math.round(widthMm)} × ${Math.round(heightMm)} mm`}
-          </p>
-          {isCircle && (
-            <p className="muted m-0">
-              The grid is centred on the disc and trimmed to the edge; the frame size sets the
-              width of the border ring. Size the grid (columns × rows × tile radius) so it fills
-              the diameter you want.
-            </p>
-          )}
-
-          <button className="button" onClick={() => generate(params)} disabled={busy}>
-            {busy ? "Generating…" : "Generate jigsaw"}
-          </button>
+          <fieldset className="field">
+            <legend>Pattern</legend>
+            <div className="row">
+              <button type="button" className="button" onClick={() => setSeed(randomSeed())}>
+                🎲 Shuffle
+              </button>
+              <label className="flex-1">
+                Seed code
+                <input
+                  className="input"
+                  inputMode="numeric"
+                  maxLength={8}
+                  value={seedText}
+                  onChange={(e) => onSeedText(e.target.value.trim())}
+                />
+              </label>
+            </div>
+            <p className="muted m-0">The same seed code always gives the same pattern.</p>
+          </fieldset>
         </div>
 
         <div>
           <div className="row mb-2.5 justify-between">
-            <div className="muted">
-              {result && (
+            <div className="muted" aria-live="polite">
+              {result && size && price !== null && (
                 <>
-                  {result.pieceCount} pieces · seed {Math.round(result.seedUsed)}
+                  {size} · {result.pieceCount} pieces · {MATERIAL_SHORT[material]} · {formatPrice(price)}
+                  {busy && " · updating…"}
                 </>
               )}
             </div>
@@ -262,11 +222,7 @@ function Designer() {
           {error && <div className="alert-error mb-2.5" role="alert">{error}</div>}
 
           <div className="preview-frame">
-            {!result && (
-              <div className="preview-placeholder">
-                {busy ? "Generating…" : "Press Generate"}
-              </div>
-            )}
+            {!result && <div className="preview-placeholder">{busy ? "Generating…" : "No preview"}</div>}
             {result && (
               <PuzzleImage
                 refId={result.refId}
@@ -277,32 +233,40 @@ function Designer() {
           </div>
 
           {result && (
-            <>
-              <div className="card mt-4">
-                <h3>Order this puzzle</h3>
+            <div className="card mt-4">
+              <h3>Order this puzzle</h3>
+              <fieldset className="field">
+                <legend>Material: 3 mm birch plywood</legend>
                 <div className="row">
-                  <select
-                    value={material}
-                    onChange={(e) => setMaterial(e.target.value as Material)}
-                    aria-label="Material"
-                    className="input w-auto"
-                  >
-                    {(Object.keys(MATERIAL_LABELS) as Material[]).map((m) => (
-                      <option key={m} value={m}>
-                        {MATERIAL_LABELS[m]} — {formatPrice(result.priceCentsByMaterial[m])}
-                      </option>
-                    ))}
-                  </select>
-                  <button className="button" onClick={addToCart} disabled={adding}>
-                    {added
-                      ? "Added ✓"
-                      : adding
-                        ? "Adding…"
-                        : `Add to cart · ${formatPrice(result.priceCentsByMaterial[material])}`}
-                  </button>
+                  {MATERIALS.map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      className={m === material ? "button" : "button button-secondary"}
+                      aria-pressed={m === material}
+                      onClick={() => setMaterial(m)}
+                    >
+                      {MATERIAL_SHORT[m]} · {formatPrice(result.priceCentsByMaterial[m])}
+                    </button>
+                  ))}
                 </div>
+                {material === "BIRCH_PLY" && (
+                  <p className="muted m-0">
+                    Natural: the pieces are not painted. The preview shows the colors only to show
+                    the pieces.
+                  </p>
+                )}
+              </fieldset>
+              <div className="row mt-3">
+                <button className="button" onClick={addToCart} disabled={adding || busy}>
+                  {added
+                    ? "Added ✓"
+                    : adding
+                      ? "Adding…"
+                      : `Add to cart · ${formatPrice(result.priceCentsByMaterial[material])}`}
+                </button>
               </div>
-            </>
+            </div>
           )}
         </div>
       </div>
