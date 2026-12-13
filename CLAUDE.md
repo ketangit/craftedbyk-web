@@ -14,10 +14,11 @@ This repository contains the home page and the storefront for `https://craftedby
 | `components/` | `CartContext`, `Turnstile`, `PuzzleImage` (watermarked PNG from the API), `PuzzlePreview` (SVG, `/ops` only), `ProductCard`, `SiteNav` |
 | `lib/api.ts` | `apiFetch()`: the only function that calls the API |
 | `lib/cart.ts` | Cart helper functions. The cart is on the server. |
-| `lib/deeplink.ts` | Designer deep links (`/designer?shape=&size=&difficulty=&seed=`), `/ref` IDs and the operator input parser |
+| `lib/deeplink.ts` | Designer deep links (`/designer?shape=&size=&difficulty=&seed=`), `/ref` IDs (26 upper-case base32 characters; a lower-case copy is changed to upper case) and the operator input parser (also reads the QR link `/r/<id>`) |
 | `lib/geometry.ts` | Circle-panel geometry for the `/ops` preview |
 | `brand/`, `public/brand/` | Brand copies from `design-spec` (refer to `brand/README.md`) |
 | `public/_headers` | Response headers and CSP for Cloudflare Pages |
+| `public/_redirects` | `/r/<ref ID>` (the engraved QR link) to `/ref?<ref ID>` (302) |
 | `scripts/` | Steps after the build: `flatten-rsc.mjs`, `csp-hashes.mjs` |
 | `tests/` | Vitest tests |
 

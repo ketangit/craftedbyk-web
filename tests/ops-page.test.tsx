@@ -105,12 +105,12 @@ describe("/ops page", () => {
 
   it("opens a preset designer link through the public generate and the ops ref", async () => {
     window.history.replaceState(null, "", "/ops");
-    const REF = "AgF9K1Vuz6s7MMBmlhF7old3VUn1qZpALDBDMidcfG4h6-hKJi_Zi3ZJiGfTPsA";
+    const REF = "ZL2MUJSBRV2EG7RNWHZ64ES3L4";
     const spy = mockApi((url) => {
       if (url === "/api/ops/me") return Response.json({ email: "ketan@craftedbyk.com", expiresAt: null });
       if (url === "/api/puzzle/generate") return Response.json({ refId: REF, seedUsed: 8 });
       if (url === `/api/ops/ref/${REF}`) {
-        return Response.json({ refId: REF, refUrl: `https://craftedbyk.com/ref?${REF}`, params: {} });
+        return Response.json({ refId: REF, refUrl: `HTTPS://CRAFTEDBYK.COM/R/${REF}`, params: {} });
       }
       return new Response(null, { status: 404 });
     });

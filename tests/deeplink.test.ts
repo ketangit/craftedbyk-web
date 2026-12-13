@@ -9,14 +9,15 @@ import {
 } from "@/lib/deeplink";
 import { DEFAULT_CHOICE, DEFAULT_PARAMS } from "@/lib/types";
 
-/** A ref ID v2 made by the API with its public local test key. */
-const ID = "AgF9K1Vuz6s7MMBmlhF7old3VUn1qZpALDBDMidcfG4h6-hKJi_Zi3ZJiGfTPsA";
+/** A ref ID made by the API with its public local test key (Square Small, Easy, seed 7). */
+const ID = "ZL2MUJSBRV2EG7RNWHZ64ES3L4";
 
 describe("refIdFromSearch", () => {
   it("reads the QR form and the id= form", () => {
     expect(refIdFromSearch(`?${ID}`)).toBe(ID);
     expect(refIdFromSearch(`?id=${ID}`)).toBe(ID);
     expect(refIdFromSearch(`${ID}&utm=x`)).toBe(ID);
+    expect(refIdFromSearch(`?${ID.toLowerCase()}`)).toBe(ID);
     expect(refIdFromSearch("")).toBe("");
   });
 });
@@ -80,7 +81,16 @@ describe("parseOpsInput", () => {
     });
   });
 
-  it.each([ID, `https://craftedbyk.com/ref?${ID}`, `/ref?id=${ID}`, `/ref.html?${ID}`])(
+  it.each([
+    ID,
+    ID.toLowerCase(),
+    `HTTPS://CRAFTEDBYK.COM/R/${ID}`,
+    `https://craftedbyk.com/r/${ID}`,
+    `/r/${ID.toLowerCase()}`,
+    `https://craftedbyk.com/ref?${ID}`,
+    `/ref?id=${ID}`,
+    `/ref.html?${ID}`,
+  ])(
     "reads the ref ID in %s (the API reads the parameters)",
     (text) => {
       expect(parseOpsInput(text)).toEqual({ kind: "ref", refId: ID });
@@ -102,7 +112,17 @@ describe("parseOpsInput", () => {
     });
   });
 
-  it.each(["", "hello", "https://craftedbyk.com/shop", "/ref?broken", "/designer?ncols=3", "x".repeat(30)])(
+  it.each([
+    "",
+    "hello",
+    "https://craftedbyk.com/shop",
+    "/ref?broken",
+    "/r/broken",
+    `/r/${ID}/x`,
+    "/designer?ncols=3",
+    "x".repeat(30),
+    "AgF9K1Vuz6s7MMBmlhF7old3VUn1qZpALDBDMidcfG4h6-hKJi_Zi3ZJiGfTPsA",
+  ])(
     "rejects %s",
     (text) => {
       expect(parseOpsInput(text)).toBeNull();

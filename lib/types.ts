@@ -106,7 +106,7 @@ export interface GenerateResponse {
   heightMm: number;
   pieceCount: number;
   unitsPerItem: number;
-  /** Ref ID v2 of the shown puzzle. Only the API can read it. */
+  /** Ref ID of the shown puzzle (26 characters). Only the API can read it. */
   refId: string;
   priceCentsByMaterial: Record<Material, number>;
 }
@@ -131,17 +131,22 @@ export interface OpsMe {
   expiresAt: string | null;
 }
 
-/** GET /api/ops/ref/{refId}: the parameters of a ref ID (laser operator only). */
+/** GET /api/ops/ref/{refId}: the puzzle of a ref ID (laser operator only). */
 export interface OpsRef {
   refId: string;
+  /** The QR link, `HTTPS://CRAFTEDBYK.COM/R/<id>`. */
   refUrl: string;
+  material: Material;
   params: PuzzleParams;
 }
 
-/** POST /api/ops/puzzle/geometry: the operator preview (no watermark on /ops). */
+/**
+ * POST /api/ops/puzzle/geometry: the operator preview (no watermark on /ops). `refId` and `refUrl`
+ * are null when the parameters are not a preset: then the laser file has no QR code.
+ */
 export interface OpsGeometry {
-  refId: string;
-  refUrl: string;
+  refId: string | null;
+  refUrl: string | null;
   widthMm: number;
   heightMm: number;
   pieceCount: number;
@@ -161,8 +166,9 @@ export interface OpsLine {
   /** 2 for the coaster set: cut the file two times for each item. */
   unitsPerItem: number;
   params: PuzzleParams;
-  refId: string;
-  refUrl: string;
+  /** Null for a line that is not a preset. */
+  refId: string | null;
+  refUrl: string | null;
 }
 
 /** What the laser operator sees of an order (no email or postal address). */

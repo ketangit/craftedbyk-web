@@ -87,13 +87,14 @@ export function paramsFromQuery(search: string): PuzzleParams {
 }
 
 /**
- * The ref ID from the query of a `/ref` URL: `?<id>` (the QR code form) or `?id=<id>`.
- * `search` may start with `?`.
+ * The ref ID from the query of a `/ref` URL: `?<id>` (the form that `/r/<id>` redirects to) or
+ * `?id=<id>`. `search` may start with `?`. A ref ID is upper case, so a lower-case copy is changed
+ * to upper case.
  */
 export function refIdFromSearch(search: string): string {
   const q = search.startsWith("?") ? search.slice(1) : search;
-  if (q.startsWith("id=")) return new URLSearchParams(q).get("id") ?? "";
-  return q.split("&")[0];
+  if (q.startsWith("id=")) return (new URLSearchParams(q).get("id") ?? "").toUpperCase();
+  return q.split("&")[0].toUpperCase();
 }
 
 export type OpsInput =
@@ -103,12 +104,13 @@ export type OpsInput =
   | { kind: "preset"; choice: PuzzleChoice };
 
 const ORDER_REF = /^[A-Za-z0-9_-]{22}$/;
-/** Ref ID v2 shape (the API checks the rest; the browser cannot read it). */
-const REF_ID = /^[A-Za-z0-9_-]{40,200}$/;
+/** Ref ID shape: 26 base32 characters (the API checks the rest; the browser cannot read it). */
+const REF_ID = /^[A-Z2-7]{26}$/;
 
 /**
- * Reads what the laser operator types or scans: an order number, a ref ID, a `/ref?…` link, or a
- * `/designer?…` deep link (absolute or relative). Null if it is none of these. The API reads a
+ * Reads what the laser operator types or scans: an order number, a ref ID, the QR link
+ * `HTTPS://CRAFTEDBYK.COM/R/<id>`, a `/ref?…` link, or a `/designer?…` deep link (absolute or
+ * relative). Null if it is none of these. The API reads a
  * ref ID (`GET /api/ops/ref/{id}`).
  */
 export function parseOpsInput(raw: string): OpsInput | null {
@@ -127,6 +129,11 @@ export function parseOpsInput(raw: string): OpsInput | null {
       const refId = refIdFromSearch(url.search);
       return REF_ID.test(refId) ? { kind: "ref", refId } : null;
     }
+    const qr = /^\/r\/([^/]+)$/i.exec(path);
+    if (qr) {
+      const refId = qr[1].toUpperCase();
+      return REF_ID.test(refId) ? { kind: "ref", refId } : null;
+    }
     if (path === "/designer" && url.searchParams.has("seed")) {
       // An old link has raw generator parameters; a new link has a preset.
       if (RAW_KEYS.some((k) => url.searchParams.has(k))) {
@@ -137,8 +144,8 @@ export function parseOpsInput(raw: string): OpsInput | null {
     return null;
   }
 
-  // A bare ID: an order number has 22 characters, a ref ID 40 or more.
+  // A bare ID: an order number has 22 characters, a ref ID 26 (upper case).
   if (ORDER_REF.test(text)) return { kind: "order", orderRef: text };
-  if (REF_ID.test(text)) return { kind: "ref", refId: text };
+  if (REF_ID.test(text.toUpperCase())) return { kind: "ref", refId: text.toUpperCase() };
   return null;
 }
