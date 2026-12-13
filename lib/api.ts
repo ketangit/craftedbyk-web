@@ -10,6 +10,7 @@ import type {
   OrderConfirmation,
   PreviewWidth,
   Product,
+  PuzzleChoice,
   PuzzleParams,
   RefInfo,
 } from "./types";
@@ -54,6 +55,11 @@ const MESSAGES: Record<string, string> = {
   ops_sign_in: "Your operator sign-in ended. Sign in again.",
   invalid_ref: "This puzzle link isn't valid.",
   ref_not_found: "This ref ID isn't valid.",
+  unknown_preset: "That shape and size isn't available.",
+  difficulty_not_available: "That difficulty isn't available for this shape.",
+  invalid_seed: "The seed code must be a whole number.",
+  unknown_material: "That material isn't available.",
+  no_pieces: "These settings make no pieces.",
 };
 
 export function readCookie(name: string): string | null {
@@ -156,8 +162,9 @@ function jsonBody(body: unknown, extra: Record<string, string> = {}): RequestIni
 
 // Puzzles
 
-export async function generatePuzzle(params: PuzzleParams): Promise<GenerateResponse> {
-  return json(await apiFetch("/api/puzzle/generate", { method: "POST", ...jsonBody(params) }));
+/** Generates a preset puzzle. The API refuses raw generator parameters here. */
+export async function generatePuzzle(choice: PuzzleChoice): Promise<GenerateResponse> {
+  return json(await apiFetch("/api/puzzle/generate", { method: "POST", ...jsonBody(choice) }));
 }
 
 /** URL of the watermarked preview PNG. The API and the gateway cache it for a year. */

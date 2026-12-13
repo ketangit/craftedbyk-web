@@ -4,36 +4,40 @@ import {
   clampQuantity,
   findLine,
   formatPrice,
-  sameSpec,
+  sameChoice,
   withAddedQuantity,
 } from "@/lib/cart";
-import { DEFAULT_PARAMS, type CartLine, type CartView } from "@/lib/types";
+import { DEFAULT_CHOICE, type CartLine, type CartView } from "@/lib/types";
 
 const productLine: CartLine = {
   key: "a".repeat(32),
   kind: "product",
   productId: 1,
   name: "Dragon Classic",
-  material: "BIRCH_PLY",
+  material: "BIRCH_PLY_COLORED",
   quantity: 2,
-  unitPriceCents: 4900,
-  customSpec: null,
-  pieceCount: 120,
+  unitPriceCents: 3500,
+  customPuzzle: null,
+  pieceCount: 36,
+  unitsPerItem: 1,
 };
+
+const coaster = { shape: "COASTER", size: null, difficulty: "EXPERT", seed: 99 } as const;
 
 const customLine: CartLine = {
   key: "b".repeat(32),
   kind: "custom",
   productId: null,
-  name: "Custom puzzle",
-  material: "WALNUT",
+  name: "Coaster set of 2, 120mm round, Expert, 19 pieces",
+  material: "BIRCH_PLY",
   quantity: 1,
-  unitPriceCents: 7300,
-  customSpec: { ...DEFAULT_PARAMS, seed: 99 },
-  pieceCount: 80,
+  unitPriceCents: 1100,
+  customPuzzle: { ...coaster, nonDeterministic: false },
+  pieceCount: 19,
+  unitsPerItem: 2,
 };
 
-const cart: CartView = { items: [productLine, customLine], itemCount: 3, subtotalCents: 17100 };
+const cart: CartView = { items: [productLine, customLine], itemCount: 3, subtotalCents: 8100 };
 
 describe("cart helpers", () => {
   it("finds a product line by product id", () => {
@@ -41,18 +45,21 @@ describe("cart helpers", () => {
     expect(findLine(cart, { productId: 2, quantity: 1 })).toBeUndefined();
   });
 
-  it("finds a custom line by spec and material", () => {
-    const spec = { ...DEFAULT_PARAMS, seed: 99 };
-    expect(findLine(cart, { customSpec: spec, material: "WALNUT", quantity: 1 })).toBe(customLine);
-    expect(findLine(cart, { customSpec: spec, material: "BIRCH_PLY", quantity: 1 })).toBeUndefined();
+  it("finds a custom line by choice and material", () => {
+    expect(findLine(cart, { customPuzzle: coaster, material: "BIRCH_PLY", quantity: 1 })).toBe(customLine);
     expect(
-      findLine(cart, { customSpec: { ...spec, ncols: 21 }, material: "WALNUT", quantity: 1 }),
+      findLine(cart, { customPuzzle: coaster, material: "BIRCH_PLY_COLORED", quantity: 1 }),
+    ).toBeUndefined();
+    expect(
+      findLine(cart, { customPuzzle: { ...coaster, seed: 100 }, material: "BIRCH_PLY", quantity: 1 }),
     ).toBeUndefined();
   });
 
-  it("ignores fields that don't change the puzzle", () => {
-    expect(sameSpec(DEFAULT_PARAMS, { ...DEFAULT_PARAMS, nonDeterministic: true })).toBe(true);
-    expect(sameSpec(DEFAULT_PARAMS, { ...DEFAULT_PARAMS, panelShape: "CIRCLE" })).toBe(false);
+  it("compares the preset, the difficulty and the seed", () => {
+    expect(sameChoice(DEFAULT_CHOICE, { ...DEFAULT_CHOICE })).toBe(true);
+    expect(sameChoice(DEFAULT_CHOICE, { ...DEFAULT_CHOICE, difficulty: "EASY" })).toBe(false);
+    expect(sameChoice(DEFAULT_CHOICE, { ...DEFAULT_CHOICE, size: "SMALL" })).toBe(false);
+    expect(sameChoice(DEFAULT_CHOICE, { ...DEFAULT_CHOICE, seed: 1 })).toBe(false);
   });
 
   it("adds to the existing quantity, because PUT sets it", () => {

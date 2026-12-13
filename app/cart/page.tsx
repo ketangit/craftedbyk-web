@@ -114,6 +114,7 @@ export default function CartPage() {
                 <div className="muted">
                   {MATERIAL_LABELS[item.material]}
                   {item.pieceCount ? ` · ${item.pieceCount} pieces` : ""}
+                  {item.unitsPerItem > 1 ? ` · set of ${item.unitsPerItem}` : ""}
                 </div>
               </div>
               <input

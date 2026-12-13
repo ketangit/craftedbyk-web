@@ -29,11 +29,12 @@ function fakeServer() {
         kind: "product",
         productId: body.productId,
         name: `Product ${body.productId}`,
-        material: "BIRCH_PLY",
+        material: "BIRCH_PLY_COLORED",
         quantity: body.quantity,
         unitPriceCents: 1000,
-        customSpec: null,
+        customPuzzle: null,
         pieceCount: 10,
+        unitsPerItem: 1,
       });
     }
     const m = url.match(/^\/api\/cart\/items\/(.+)$/);

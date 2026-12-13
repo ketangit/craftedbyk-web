@@ -1,41 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { generatePuzzle } from "@/lib/api";
 import { formatPrice } from "@/lib/cart";
-import { MATERIAL_LABELS, productToParams, type GenerateResponse, type Product } from "@/lib/types";
+import { MATERIAL_LABELS, type Product } from "@/lib/types";
 import PuzzleImage from "./PuzzleImage";
 
+/** A catalog product. The API gives the preview ref ID; the browser sends no generator parameters. */
 export default function ProductCard({ product }: { product: Product }) {
-  const [preview, setPreview] = useState<GenerateResponse | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    generatePuzzle(productToParams(product))
-      .then((res) => {
-        if (!cancelled) setPreview(res);
-      })
-      .catch(() => {
-        /* preview is decorative; the product page retries */
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [product]);
-
   return (
     <Link href={`/product?id=${product.id}`} className="card block transition-shadow hover:shadow-lg">
       <div className="preview-frame mb-3">
-        {preview ? (
-          <PuzzleImage refId={preview.refId} width={480} alt={`Preview of ${product.name}`} />
-        ) : (
-          <div className="preview-placeholder">Generating…</div>
-        )}
+        <PuzzleImage refId={product.refId} width={480} alt={`Preview of ${product.name}`} />
       </div>
       <strong className="font-semibold">{product.name}</strong>
       <div className="muted">{MATERIAL_LABELS[product.material]}</div>
-      {preview && <div className="muted">{preview.pieceCount} pieces</div>}
+      <div className="muted">{product.pieceCount} pieces</div>
       <div className="price mt-1.5">{formatPrice(product.priceCents)}</div>
     </Link>
   );

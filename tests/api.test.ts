@@ -14,7 +14,7 @@ import {
   putCartItem,
   readCookie,
 } from "@/lib/api";
-import { DEFAULT_PARAMS, type CustomerDetails } from "@/lib/types";
+import { DEFAULT_CHOICE, DEFAULT_PARAMS, type CustomerDetails } from "@/lib/types";
 
 const CUSTOMER: CustomerDetails = {
   customerName: "Ada",
@@ -161,15 +161,13 @@ describe("apiFetch", () => {
 });
 
 describe("api client", () => {
-  it("POSTs generation params as JSON", async () => {
+  it("POSTs the preset choice as JSON, with no generator parameters", async () => {
     const { calls } = mockFetch(json({ seedUsed: 42, refId: "x" }));
-    await generatePuzzle(DEFAULT_PARAMS);
+    await generatePuzzle(DEFAULT_CHOICE);
     expect(calls[0].url).toBe("/api/puzzle/generate");
     expect(calls[0].init.method).toBe("POST");
     expect(calls[0].headers.get("Content-Type")).toBe("application/json");
-    expect(JSON.parse(calls[0].init.body as string).ncols).toBe(
-      DEFAULT_PARAMS.ncols,
-    );
+    expect(JSON.parse(calls[0].init.body as string)).toEqual(DEFAULT_CHOICE);
   });
 
   it("builds the preview URL and reads ref info with GET", async () => {
@@ -222,7 +220,7 @@ describe("api client", () => {
 
   it("maps API error codes to messages and keeps the code", async () => {
     mockFetch(json({ error: "rate_limited" }, 429));
-    const err = await generatePuzzle(DEFAULT_PARAMS).catch((e: unknown) => e);
+    const err = await generatePuzzle(DEFAULT_CHOICE).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ApiError);
     expect((err as ApiError).code).toBe("rate_limited");
     expect((err as ApiError).status).toBe(429);
@@ -230,10 +228,15 @@ describe("api client", () => {
   });
 
   it("surfaces unknown error strings as they are", async () => {
-    mockFetch(json({ error: "ncols must be 2..250" }, 400));
-    await expect(generatePuzzle(DEFAULT_PARAMS)).rejects.toThrow(
-      "ncols must be 2..250",
+    mockFetch(json({ error: "quantity must be less than or equal to 50" }, 400));
+    await expect(generatePuzzle(DEFAULT_CHOICE)).rejects.toThrow(
+      "quantity must be less than or equal to 50",
     );
+  });
+
+  it("maps the preset errors to messages", async () => {
+    mockFetch(json({ error: "difficulty_not_available" }, 400));
+    await expect(generatePuzzle(DEFAULT_CHOICE)).rejects.toThrow(/difficulty isn't available/);
   });
 
   it("places an order with only the customer details and a Turnstile token", async () => {

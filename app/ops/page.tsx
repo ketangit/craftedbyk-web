@@ -4,6 +4,7 @@ import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react
 import PuzzlePreview from "@/components/PuzzlePreview";
 import {
   downloadBlob,
+  generatePuzzle,
   getOpsMe,
   getOpsOrder,
   getOpsRef,
@@ -145,6 +146,28 @@ function OpsWork({ onExpired }: { onExpired: () => void }) {
       setError("Enter an order number, a puzzle link (…/ref?…), a ref ID or a designer link.");
       return;
     }
+    if (parsed.kind === "preset") {
+      // A preset link: the public API makes the puzzle and its ref ID; the ops API reads the
+      // parameters of that ID.
+      setBusy(true);
+      try {
+        const generated = await generatePuzzle(parsed.choice);
+        const ref = await getOpsRef(generated.refId);
+        setLoaded({
+          kind: "puzzle",
+          jobs: [{ key: ref.refId, title: "Puzzle from a designer link", params: ref.params }],
+        });
+      } catch (err) {
+        if (isOpsSignIn(err)) {
+          onExpired();
+          return;
+        }
+        setError(err instanceof TypeError ? "The API did not answer. Try again." : (err as Error).message);
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
     if (parsed.kind === "designer") {
       setLoaded({
         kind: "puzzle",
@@ -166,7 +189,11 @@ function OpsWork({ onExpired }: { onExpired: () => void }) {
       const jobs = order.items.map((item, i) => ({
         key: `${i}-${item.refId}`,
         title: item.name,
-        detail: `${MATERIAL_LABELS[item.material] ?? item.material} · quantity ${item.quantity}`,
+        detail:
+          `${MATERIAL_LABELS[item.material] ?? item.material} · quantity ${item.quantity}` +
+          (item.unitsPerItem > 1
+            ? ` · set of ${item.unitsPerItem}: cut the file ${item.quantity * item.unitsPerItem} times`
+            : ""),
         params: item.params,
       }));
       setLoaded({ kind: "order", order, jobs });
