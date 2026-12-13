@@ -26,8 +26,8 @@ beforeEach(() => {
         size: coaster ? null : c.size,
         difficulty: coaster ? "EXPERT" : c.difficulty,
         seedUsed: c.seed,
-        widthMm: coaster ? 120 : 142,
-        heightMm: coaster ? 120 : 142,
+        widthMm: coaster ? 120 : 138,
+        heightMm: coaster ? 120 : 138,
         pieceCount: 7,
         unitsPerItem: coaster ? 2 : 1,
         refId: REF,
@@ -78,7 +78,7 @@ describe("designer (shopper)", () => {
 
   it("shows the size, pieces and price, and the natural price", async () => {
     await renderDesigner();
-    expect(await screen.findByText(/142 × 142 mm · 7 pieces · Colored · \$18\.00/)).toBeTruthy();
+    expect(await screen.findByText(/138 × 138 mm · 7 pieces · Colored · \$18\.00/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Natural · \$11\.00/ }));
     expect(await screen.findByText(/the pieces are not painted/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Add to cart · $11.00" })).toBeTruthy();
