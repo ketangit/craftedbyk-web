@@ -10,7 +10,7 @@ import {
 import { DEFAULT_CHOICE, DEFAULT_PARAMS } from "@/lib/types";
 
 /** A ref ID made by the API with its public local test key (Square Small, Easy, seed 7). */
-const ID = "ZL2MUJSBRV2EG7RNWHZ64ES3L4";
+const ID = "YWXJPD4CMJ3LDBKNAICP347RRE";
 
 describe("refIdFromSearch", () => {
   it("reads the QR form and the id= form", () => {
