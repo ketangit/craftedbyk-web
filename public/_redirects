@@ -1,5 +1,6 @@
 # Cloudflare Pages redirects (copied to out/_redirects by `next build`).
 # The engraved QR code links to HTTPS://CRAFTEDBYK.COM/R/<ref ID> (upper case, so the QR code is
 # version 4). The /ref page shows the puzzle of the ID.
-/r/:id /ref?:id 302
-/R/:id /ref?:id 302
+# Pages fills a placeholder in the query only in a named value (?id=:id), not after a bare "?".
+/r/:id /ref?id=:id 302
+/R/:id /ref?id=:id 302

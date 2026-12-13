@@ -18,7 +18,7 @@ This repository contains the home page and the storefront for `https://craftedby
 | `lib/geometry.ts` | Circle-panel geometry for the `/ops` preview |
 | `brand/`, `public/brand/` | Brand copies from `design-spec` (refer to `brand/README.md`) |
 | `public/_headers` | Response headers and CSP for Cloudflare Pages |
-| `public/_redirects` | `/r/<ref ID>` (the engraved QR link) to `/ref?<ref ID>` (302) |
+| `public/_redirects` | `/r/<ref ID>` (the engraved QR link) to `/ref?id=<ref ID>` (302). Pages fills a placeholder only in a named query value. |
 | `scripts/` | Steps after the build: `flatten-rsc.mjs`, `csp-hashes.mjs` |
 | `tests/` | Vitest tests |
 
