@@ -198,7 +198,7 @@ describe("api client", () => {
     const { calls } = mockFetch(
       json({
         refId: "r",
-        refUrl: "https://craftedbyk.com/ref?r",
+        refUrl: "HTTPS://CRAFTEDBYK.COM/R/r",
         params: DEFAULT_PARAMS,
       }),
       json({

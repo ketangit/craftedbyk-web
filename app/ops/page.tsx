@@ -300,7 +300,7 @@ function OpsJob({ job, onExpired }: { job: Job; onExpired: () => void }) {
     setDownloading(true);
     setError(null);
     try {
-      const name = preview ? preview.refId : `seed-${job.params.seed}`;
+      const name = preview?.refId ?? `seed-${job.params.seed}`;
       downloadBlob(await opsPuzzleSvg(job.params), `craftedbyk-${name}.svg`);
     } catch (e) {
       if (isOpsSignIn(e)) onExpired();
@@ -339,13 +339,15 @@ function OpsJob({ job, onExpired }: { job: Job; onExpired: () => void }) {
               : `${Math.round(preview.widthMm)} × ${Math.round(preview.heightMm)} mm`}
           </div>
         )}
-        {preview && (
+        {preview?.refUrl ? (
           <div className="muted break-all">
             QR link:{" "}
             <a href={preview.refUrl} target="_blank" rel="noreferrer">
               {preview.refUrl}
             </a>
           </div>
+        ) : (
+          preview && <div className="muted">Not a preset: the laser file has no QR code.</div>
         )}
         {error && (
           <div className="alert-error mt-2" role="alert">

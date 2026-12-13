@@ -8,7 +8,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("next/dynamic", () => ({ default: () => () => null }));
 
 const requests: Array<{ url: string; method: string; body?: string }> = [];
-const REF = "AgF9K1Vuz6s7MMBmlhF7old3VUn1qZpALDBDMidcfG4h6-hKJi_Zi3ZJiGfTPsA";
+const REF = "ZL2MUJSBRV2EG7RNWHZ64ES3L4";
 
 /** A fake API: generate answers with the choice it got, like the real API. */
 beforeEach(() => {
