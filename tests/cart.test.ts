@@ -20,6 +20,7 @@ const productLine: CartLine = {
   customPuzzle: null,
   pieceCount: 36,
   unitsPerItem: 1,
+  refId: null,
 };
 
 const coaster = { shape: "COASTER", size: null, difficulty: "EXPERT", seed: 99 } as const;
@@ -35,14 +36,14 @@ const customLine: CartLine = {
   customPuzzle: { ...coaster, nonDeterministic: false },
   pieceCount: 19,
   unitsPerItem: 2,
+  refId: null,
 };
 
 const cart: CartView = { items: [productLine, customLine], itemCount: 3, subtotalCents: 8100 };
 
 describe("cart helpers", () => {
-  it("finds a product line by product id", () => {
-    expect(findLine(cart, { productId: 1, quantity: 1 })).toBe(productLine);
-    expect(findLine(cart, { productId: 2, quantity: 1 })).toBeUndefined();
+  it("never finds a product line: each unit is a new line with its own seed", () => {
+    expect(findLine(cart, { productId: 1, quantity: 1 })).toBeUndefined();
   });
 
   it("finds a custom line by choice and material", () => {
@@ -62,14 +63,20 @@ describe("cart helpers", () => {
     expect(sameChoice(DEFAULT_CHOICE, { ...DEFAULT_CHOICE, seed: 1 })).toBe(false);
   });
 
-  it("adds to the existing quantity, because PUT sets it", () => {
-    expect(withAddedQuantity(cart, { productId: 1, quantity: 1 }).quantity).toBe(3);
-    expect(withAddedQuantity(cart, { productId: 9, quantity: 1 }).quantity).toBe(1);
+  it("adds to the existing quantity of a custom line, because PUT sets it", () => {
+    const request = { customPuzzle: coaster, material: "BIRCH_PLY", quantity: 1 } as const;
+    expect(withAddedQuantity(cart, request).quantity).toBe(2);
+    expect(withAddedQuantity(cart, { ...request, material: "BIRCH_PLY_COLORED" }).quantity).toBe(1);
+  });
+
+  it("sends a product request unchanged, because PUT adds units", () => {
+    expect(withAddedQuantity(cart, { productId: 1, quantity: 1 }).quantity).toBe(1);
   });
 
   it("caps the quantity at the API limit", () => {
-    const full: CartView = { ...cart, items: [{ ...productLine, quantity: MAX_QUANTITY }] };
-    expect(withAddedQuantity(full, { productId: 1, quantity: 5 }).quantity).toBe(MAX_QUANTITY);
+    const full: CartView = { ...cart, items: [{ ...customLine, quantity: MAX_QUANTITY }] };
+    const request = { customPuzzle: coaster, material: "BIRCH_PLY", quantity: 5 } as const;
+    expect(withAddedQuantity(full, request).quantity).toBe(MAX_QUANTITY);
   });
 
   it("clamps typed quantities", () => {

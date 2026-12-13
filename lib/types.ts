@@ -191,10 +191,17 @@ export interface Product {
   widthMm: number;
   heightMm: number;
   pieceCount: number;
+  /** 2 for Twin Coasters (a set of 2 coasters with the same pattern). */
+  unitsPerItem: number;
+  /** The showcase picture. Each unit that a customer orders gets its own random seed. */
   refId: string;
 }
 
-/** PUT /api/cart/items: a catalog product, or a custom puzzle with its material. No prices. */
+/**
+ * PUT /api/cart/items: a catalog product, or a custom puzzle with its material. No prices. For a
+ * catalog product, `quantity` is the number of units to add: each unit is a new line with its own
+ * random seed. For a custom puzzle, `quantity` is the quantity to set.
+ */
 export type CartItemRequest =
   | { productId: number; quantity: number }
   | { customPuzzle: PuzzleChoice; material: Material; quantity: number };
@@ -208,11 +215,16 @@ export interface CartLine {
   material: Material;
   quantity: number;
   unitPriceCents: number;
-  /** The preset choice of a custom line (no generator parameters). */
+  /**
+   * The preset choice with its seed (no generator parameters). A product line is one unit with its
+   * own random seed.
+   */
   customPuzzle: (PuzzleChoice & { nonDeterministic?: boolean }) | null;
   pieceCount: number | null;
   /** 2 for the coaster set. */
   unitsPerItem: number;
+  /** The preview of this line's puzzle (`PuzzleImage`). */
+  refId: string | null;
 }
 
 export interface CartView {
