@@ -37,11 +37,11 @@ export const SIZES: Record<PresetShape, ReadonlyArray<{ size: PresetSize | null;
   SQUARE: [
     { size: "SMALL", label: "Small · 142 × 142 mm" },
     { size: "MEDIUM", label: "Medium · 168 × 168 mm" },
-    { size: "LARGE", label: "Large · 242 × 242 mm" },
+    { size: "LARGE", label: "Large · 240 × 240 mm" },
   ],
   RECTANGLE: [
-    { size: "MEDIUM", label: "Medium · 142 × 238 mm" },
-    { size: "LARGE", label: "Large · 290 × 242 mm" },
+    { size: "MEDIUM", label: "Medium · 140 × 240 mm" },
+    { size: "LARGE", label: "Large · 290 × 240 mm" },
   ],
   COASTER: [{ size: null, label: "Ø120 mm · set of 2" }],
 };
